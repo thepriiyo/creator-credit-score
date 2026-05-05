@@ -1,0 +1,861 @@
+CreatorScore
+Creator Intelligence Platform for Brands
+Product Requirements Document  ·  Version 2.1  ·  MVP Edition
+Status
+Draft — v2.1
+Last Updated
+June 2025
+Phase
+MVP Build
+Target Launch
+Q3 2025
+Platforms
+YouTube + Instagram (both required)
+v2.1 Change
+Final scope trim: removed creator self-reg, dispute UI, public profiles, email timeout, sponsorship pricing, force-refresh, score history UX
+1. Executive Summary
+CreatorScore is a creator intelligence platform that gives brands instant, data-driven evaluations of any public Instagram or YouTube creator. A brand enters a handle; the system scrapes public data on demand, runs it through a proprietary analytics engine, and returns a Creator Credit Score (0–1000) with a full breakdown dashboard.
+The core insight: influencer marketing is a multi-billion-dollar industry still running on gut feel, fake screenshots, and follower counts. CreatorScore replaces that with a defensible, transparent scoring framework — analogous to how a credit bureau replaced “does this person seem trustworthy?” with a FICO score.
+Dimension
+Detail
+Problem
+Brands waste budget on fraudulent or misaligned creators due to lack of reliable evaluation tools
+Solution
+On-demand creator scoring using public data, with optional verified mode for deeper access
+Primary Market
+D2C brands, startup founders, influencer agencies, performance marketing teams
+Revenue Model
+Freemium + Subscription tiers with usage gating on advanced features
+Tech Stack
+Next.js · TypeScript · Tailwind · Supabase · Playwright · Vercel
+MVP Platforms
+YouTube + Instagram (BOTH required — no exceptions)
+MVP Scoring
+4 dimensions: Engagement Authenticity, Audience Quality, Growth Health, Content Consistency
+MVP Scope
+Auth → handle input → scrape → score → dashboard → caching → invite creator → verified flow (stub)
+Near-Zero Cost
+On-demand scraping only, Supabase free tier, Vercel + separate scraping worker
+💡 INVESTOR SIGNAL
+CreatorScore does not need to be the most accurate influencer tool at launch. It needs to be the most transparent and explainable one. Brands do not just want a score — they want a score they can defend to a CFO. Trust is the product.
+2. Problem Statement
+2.1 The Market Reality
+Influencer marketing spend globally exceeded $21B in 2023 and continues to grow. Yet the evaluation layer remains staggeringly primitive.
+Current Practice
+Why It Fails
+Follower count as primary metric
+Purchased followers inflate reach with zero commercial value
+Engagement rate screenshots from creator
+Self-reported, cherry-picked, trivially falsifiable
+Manual profile browsing
+Non-scalable, subjective, misses temporal patterns
+Agency spreadsheets
+No fraud detection, no standardised methodology, high cost
+Platform-native analytics (Verified only)
+Brands have no access; creators share selectively
+2.2 The Three Core Pain Points
+#
+Pain Point
+Description
+#1
+Fraud Blindness
+Brands cannot distinguish genuine audiences from bought followers or bot networks without expensive third-party tools
+#2
+Pricing Opacity
+No standard methodology for what a creator should charge. Brands overpay or lowball based on anecdote
+#3
+Evaluation Cost
+Proper due diligence on a single creator takes 45–90 minutes manually. At scale, this is a full-time job
+2.3 Why Existing Tools Fall Short
+HypeAuditor / Modash: expensive ($500–2000/mo), black-box scoring, no transparent methodology
+Sprout Social / Later: distribution tools, not due diligence tools
+AspireIQ / Grin: campaign management platforms, not credit bureaus for creators
+Creator-shared dashboards: biased by definition — self-reported data is not due diligence
+3. Product Vision
+🎯 VISION STATEMENT
+CreatorScore becomes the universal credit bureau for the creator economy — a standard that brands, agencies, and creators themselves reference when evaluating commercial relationships.
+3.1 North Star Principle
+Every score must be explainable. A brand must be able to open the score report and understand exactly why a creator scored 742 instead of 810. No black boxes. No “trust the algorithm.” Transparency is the product.
+3.2 Product Phases
+Phase
+Theme
+Key Capabilities
+Timeline
+MVP (v1)
+Score & Explain
+Instagram + YouTube scoring (4 dimensions), private profile handling, creator invite (stub)
+Q3 2025
+v2
+Discover & Compare
+Creator search, comparison, saved lists, team seats, Conversion Intent + Brand Safety scoring, creator self-registration, public profiles
+Q4 2025
+v3
+Campaign Intelligence
+Brief-to-creator matching, campaign tracking, score delta
+Q1 2026
+v4
+Creator Marketplace
+Creator-owned profiles, inbound brand discovery, verified deal flow
+Q2 2026
+3.3 MVP Truth Test
+✅ MVP TRUTH TEST
+Can a brand: paste a handle → wait → receive a score → understand the result → invite creator if needed? If yes, MVP is complete. Anything beyond that is decorative protein powder.
+4. Goals & Success Metrics
+4.1 Business Goals — MVP Horizon (90 days post-launch)
+Goal
+Metric
+Target
+Signal
+Acquire early brand users
+Registered brand accounts
+500
+Product-market fit signal
+Drive activation
+Searches per user (first 7 days)
+≥ 3
+Intent validation
+Validate monetisation
+Free → paid conversion rate
+≥ 4%
+Willingness to pay
+Prove retention
+30-day brand retention
+≥ 35%
+Recurring value delivery
+Creator-side traction
+Creators completing verified connect
+100+
+Two-sided market signal
+Score integrity
+User-reported score complaints
+< 2%
+Methodology trust
+4.2 Product Quality Goals
+Score generation latency: < 8 seconds P95 for cached results, < 45 seconds for cold scrape
+Scraping success rate: > 85% on public profiles
+Dashboard availability: 99.5% uptime on Vercel edge
+Score determinism: same handle + same day + same formula version = identical score ±2 points
+4.3 Anti-Goals
+CreatorScore does NOT aim to predict campaign ROI — it evaluates creator credibility
+CreatorScore does NOT aim to replace campaign management tools
+CreatorScore does NOT aim to be real-time — 24h cache window is a feature, not a limitation
+5. User Personas
+Persona A — The Performance-Obsessed Founder
+Attribute
+Detail
+Name
+Arjun M., 31
+Role
+Founder & CEO, D2C skincare brand ($800K ARR)
+Behaviour
+Evaluates 3–5 creators/month manually. Has been burned by a creator with 200K followers and 0.3% authentic engagement
+Goal
+Fast, cheap, trustworthy creator vetting before spending $2K+ on a sponsorship
+Frustration
+"Every tool either costs a fortune or gives me a score with no explanation."
+Monetisation Fit
+Likely to convert to paid within 2 weeks if free tier runs out
+Persona B — The Agency Manager
+Attribute
+Detail
+Name
+Sofia T., 28
+Role
+Influencer Marketing Manager, boutique agency managing 8 brand clients
+Behaviour
+Evaluates 20–40 creators/month. Uses spreadsheets + HypeAuditor ($600/mo)
+Goal
+Faster creator vetting with client-shareable, transparent reports
+Frustration
+"I need something I can send to a client that makes us look rigorous."
+Monetisation Fit
+High-value subscription customer. Upgrades fast when volume limits hit
+6. User Stories
+6.1 Brand User Stories
+ID
+As a…
+I want to…
+So that…
+Priority
+US-01
+Brand user
+Enter any public Instagram or YouTube handle
+I can evaluate a creator without contacting them
+P0
+US-02
+Brand user
+See a 0–1000 Creator Credit Score with 4-dimension breakdown
+I have a single defensible number to anchor evaluation
+P0
+US-03
+Brand user
+See an authenticity risk rating with explanation
+I can decide whether the audience is genuine
+P0
+US-04
+Brand user
+See available metadata for private profiles (handle, follower count if visible, private status)
+I understand why no score exists rather than seeing a blank error
+P0
+US-05
+Brand user
+See a clear CTA to invite the creator when profile is private or inaccessible
+I have a path to get verified data
+P0
+US-06
+Brand user
+Invite a creator to connect their account for verified data
+I get higher-confidence analytics before committing budget
+P1
+US-07
+Brand user
+View my search history
+I can reference previous evaluations without re-running them
+P1
+US-08
+Agency manager
+Run multiple searches quickly
+I can process a creator shortlist efficiently
+P1
+7. Functional Requirements
+7.1 Handle Input & Platform Detection
+Accept raw text input: handle, full URL, or @username format
+Auto-detect platform: parse URL structure (instagram.com vs youtube.com/@handle) or prompt user to select
+Validate input before scraping: check format, display inline error for invalid handles
+Support Instagram personal/business profiles and YouTube channels (handle or channel ID)
+7.2 Scraping Engine — Platform-Separated Pipelines
+⚠️ PLATFORM ASYMMETRY
+YouTube and Instagram are not equivalent scraping targets. They must have separate pipelines with separate debugging paths. Treat them as different engineering problems.
+YouTube Pipeline (API-First)
+Primary: YouTube Data API v3 (free tier) for channel statistics, video metrics, subscriber count, comment data
+Playwright fallback only for supplemental data not available via API
+Structured, stable, predictable — API-first reduces scraping fragility entirely for YouTube
+YouTube API quota: ~10K units/day free; ~5 units per full channel analysis = ~2K searches/day max
+Instagram Pipeline (Playwright-Heavy)
+Use managed scraping service (ScraperAPI or BrightData) as primary — NOT raw Playwright on Vercel serverless
+Extract: follower count, post count, bio, average engagement, posting frequency, recent post metadata
+Anti-bot mitigations: proxy rotation, randomised user-agent, request timing variation — handled by managed service
+Expect fragility: DOM volatility, rate limiting, and periodic breakage are normal — build clean failure handling
+On failure: route to private/inaccessible profile state (Section 7.4) — never surface a raw error
+Shared Scraping Behaviour
+Trigger scrape only on user request — no background or scheduled scraping under any circumstances
+Cache results in Supabase for 24 hours — serve cached version on repeat lookups within window
+On cache miss: show animated multi-step progress UI (Section 7.5)
+Scrape job timeout: 40s hard limit; on timeout → show graceful retry prompt, not an email queue
+7.3 Score Computation
+Run analytics engine on extracted data to produce 4 MVP sub-scores (see Section 12)
+Apply weighted formula to generate final Creator Credit Score (0–1000)
+Attach confidence level: High (verified), Medium (full public scrape)
+Store score with: timestamp, platform, handle, confidence level, sub-score breakdown, formula_version
+Score computation is deterministic: same inputs + same formula version = identical output
+7.4 Private & Inaccessible Profile Handling
+⚠️ CRITICAL BEHAVIOUR
+A private or inaccessible profile must never produce a fabricated or estimated score. However, surface whatever safe metadata IS available — never show a blank error.
+When a profile is private or scraping fails, the system must:
+Attempt to extract and display any safely available metadata:
+Profile exists confirmation
+Private account status indicator
+Follower count (if publicly visible)
+Following count (if visible)
+Post count (if visible)
+Display a clear “Analysis Unavailable” state — never a dashboard or score
+Explain clearly why no score could be generated
+Show prominent “Invite Creator to Verify” CTA as the primary next action
+Never show fabricated metrics, estimated scores, or low-confidence guesses
+7.5 Scraping UX & Perceived Performance
+Cold scrape operations (15–45 seconds) must feel fast. Abandonment is prevented through a premium progress experience, not faster raw execution.
+Progress States UI
+Step
+Label Shown to User
+Typical Duration
+1
+Detecting platform and validating handle…
+0–2s
+2
+Connecting to profile…
+2–5s
+3
+Reading public metrics…
+5–15s
+4
+Analysing engagement patterns…
+15–25s
+5
+Running scoring model…
+25–35s
+6
+Generating your report…
+35–45s
+Loading Experience Requirements
+Progress bar must visually advance even during slow network operations — simulate progress between polling intervals
+Show creator handle/avatar immediately once validated (before scrape completes)
+Never show a blank loading spinner — always show descriptive step text
+On timeout (>45s): show graceful retry prompt. No email queuing in MVP.
+7.6 Score Dashboard
+Display overall score (large, prominent) with colour band: 0–299 Red, 300–599 Yellow, 600–799 Blue, 800–1000 Green
+Display each of the 4 MVP sub-scores as labelled bar with score, weight, and one-line plain-English explanation
+Display authenticity risk level: Low / Medium / High / Very High with 3 supporting data signals
+Display confidence level badge prominently: High (verified) or Medium (public scrape)
+Display last-scraped timestamp
+No sponsorship pricing estimate in MVP dashboard — deferred to v2
+Private/inaccessible profiles never reach the dashboard — intercepted at scraping layer
+7.7 Creator Invite Flow (Brand-Initiated, Minimal)
+MVP implements a lightweight invite stub. Full verified flow follows in v2 alongside creator self-registration.
+Step
+Action
+Output
+1
+Brand clicks “Invite Creator” on any score report (Pro tier)
+Invite modal opens
+2
+System generates unique invite token + landing page URL; stored in Supabase with 72h expiry
+Invite link generated
+3
+Brand sends link to creator via email or DM
+Creator notified outside platform
+4
+Creator clicks link, reviews permissions, authenticates via OAuth
+Token stored encrypted in Supabase
+5
+System re-runs score with verified API data; confidence upgrades to High
+Report refreshed with Verified badge
+6
+Brand notified: “Creator verified — updated report ready”
+Brand sees updated report
+7.8 Authentication & Access Control
+Brand accounts: email/password or Google OAuth via Supabase Auth
+Creator accounts: scoped to their own profile data only — no public profile pages in MVP
+Brand reports and search history: private to authenticated account
+7.9 Monetisation & Usage Gating
+Tier
+Price
+Searches/Month
+Features Unlocked
+Free
+$0
+5
+Overall score, basic 4-dimension breakdown, authenticity risk flag (High/Low only), no export
+Starter
+$19/mo
+25
+Full score breakdown, risk detail, report export (PDF), search history
+Pro
+$49/mo
+100
+Everything in Starter + creator invite flow, confidence badges, priority support
+Agency
+$149/mo
+400
+Everything in Pro + bulk handle input, white-label report export, API access (v2)
+💰 PRICING RATIONALE
+Pricing rationale: Starter at $19 removes the price objection for founders. Pro at $49 is a clear team upgrade. Agency at $149 undercuts HypeAuditor ($500–2000/mo) while offering superior transparency. Raise limits before raising prices.
+Usage counter tracked per account in Supabase; hard gate at limit with upgrade prompt
+Verified creator profiles viewed by brands do not consume search credits
+8. Trust & Credibility Layer
+🏆 CORE SECTION
+Trust is the product. A score that cannot be explained is not a score — it is a guess. CreatorScore’s competitive moat is not algorithmic complexity; it is radical transparency and auditability.
+8.1 Why Brands Should Trust CreatorScore
+Trust Principle
+How CreatorScore Delivers It
+Explainability
+Every score includes a plain-English breakdown of all 4 sub-scores, their weights, and the specific data signals that drove each dimension
+Determinism
+Same handle + same day + same formula version = identical score. No random elements, no model drift
+Auditability
+Every score record stores the exact input data snapshot and formula version. Brands can trace any score back to its raw inputs
+Confidence Transparency
+Every score displays its confidence level (High/Medium) prominently. Brands always know how much data backed the result
+Formula Versioning
+Methodology changes are versioned (v1.0, v1.1…). Historical scores retain their original formula version tag
+No Fabrication Policy
+The system refuses to generate scores for private or inaccessible profiles. Partial metadata shown; fabricated data never shown
+Public Methodology
+Core methodology published at creatorscore.com/methodology. Brands and creators can read exactly what is measured and how
+8.2 Naming: Authenticity Risk, Not Fraud Risk
+⚠️ TERMINOLOGY CHANGE
+The v2.0 PRD used the term “Freud Risk.” This is a strong claim that carries legal and reputational risk if disputed. In MVP, use “Authenticity Risk” or “Engagement Risk Level.” Less punchy; significantly less dangerous.
+Old Term
+New Term
+Reason
+Fraud Risk: High
+Authenticity Risk: High
+Avoids absolute claim of fraud; defensible as a heuristic signal
+Fraud Risk Estimate
+Engagement Risk Level
+Describes what it actually measures — engagement anomalies, not confirmed fraud
+Fraud Detection
+Authenticity Analysis
+Accurate; not overloaded with legal implication
+8.3 Formula Versioning
+Every score record includes formula_version (e.g., “v1.0”, “v1.1”)
+Formula version increments whenever: a sub-score definition changes, a weight changes, or a dimension is added
+Historical scores retain their original formula version — never retroactively recalculated
+Score dashboard displays: “Scored using formula v1.0 — view methodology”
+8.4 Confidence Levels
+Level
+Condition
+Data Available
+Display
+High
+Creator connected account via OAuth
+Full API analytics: impressions, reach, saves, demographics
+Verified badge on report
+Medium
+Public profile successfully scraped
+Follower count, post metrics, engagement rate, posting history
+Public Analysis badge
+N/A
+Profile private or scraping failed
+Partial metadata only if visible
+Analysis Unavailable state — no score shown
+9. Non-Functional Requirements
+Category
+Requirement
+Target
+Performance
+Cached score load time
+< 1.5s P95
+Performance
+Cold scrape + score generation
+< 45s P95 (with progress UI)
+Availability
+Dashboard uptime
+99.5% monthly
+Scalability
+Concurrent scraping jobs
+10 simultaneous (MVP); overflow → graceful retry prompt
+Data Freshness
+Cache TTL
+24 hours
+Security
+OAuth tokens (creator accounts)
+Encrypted at rest in Supabase; never logged or exposed to brands
+Security
+Rate limiting on search endpoint
+10 searches/hour per IP (unauthenticated); per-account limit (authenticated)
+Privacy
+Public creator data
+Only publicly available data stored; no private DMs, stories, or account-internal data
+Compliance
+Platform ToS
+Scraping limited to publicly visible data; robots.txt respected; no credential-based scraping
+Resilience
+Scraping failures
+Show partial metadata if available; never fabricated score; always show invite CTA
+Auditability
+Score computation
+Every score stored with exact input data snapshot and formula version
+10. MVP Scope
+📋 MVP MANDATE
+MVP answers one question only: do brands find creator reports useful enough to return and pay? Everything else is decorative protein powder.
+10.1 In-Scope Features
+Feature
+Description
+Notes
+Brand Auth
+Email/Google OAuth for brand accounts
+Via Supabase Auth
+Handle Search
+Enter any public IG or YT handle; platform detected; scrape triggered
+Both URL and bare handle supported
+Platform Detection
+Auto-detect YouTube vs Instagram from input format
+Prompt user if ambiguous
+Scraping Engine
+YouTube API-first; Instagram via managed scraping service
+Separate pipelines — see Section 7.2
+4-Dimension Score
+0–1000 score: Engagement Authenticity, Audience Quality, Growth Health, Content Consistency
+Confidence level attached
+Authenticity Risk
+Low / Medium / High / Very High with 3 supporting data signals
+Replaces “fraud risk” terminology
+Score Dashboard
+Visual breakdown of sub-scores with plain-English explanations
+No export on Free tier
+24h Score Cache
+Results cached in Supabase; served instantly on repeat lookups
+No force-refresh in MVP
+Private Profile State
+Show available metadata + Analysis Unavailable + Invite CTA
+No fabricated score
+Creator Invite (Stub)
+Brand sends invite link; creator connects OAuth; score upgrades to High
+Pro tier; lightweight stub in MVP
+Usage Gating
+Free / Starter / Pro / Agency monthly allocations
+Hard gate with upgrade modal
+10.2 Out of Scope (MVP)
+Feature
+Reason Deferred
+Target Phase
+Creator self-registration
+Not required to prove brand demand; adds auth complexity
+v2
+Public creator profile pages
+No brand value without creator self-reg; deferred together
+v2
+Score dispute flow
+Valuable but not blocking launch; capture disputes manually via email
+v2
+Sponsorship pricing estimate
+Depends on Pricing Fairness dimension; noisy without validated model
+v2
+Force-refresh credit mechanic
+Adds complexity; 24h cache is sufficient for MVP
+v2
+Score history / version refresh UX
+Useful but not launch-critical; add when formula versioning matures
+v2
+Email completion notification
+Over-engineering for MVP; graceful retry is sufficient
+v2
+Conversion Intent scoring
+Proxy signals insufficient for public mode; strong only with OAuth
+v2
+Brand Safety scoring
+NLP pipeline adds cost and false-positive risk
+v2
+Pricing Fairness scoring
+Requires CPE benchmark table; deferred until scoring model validated
+v2
+TikTok analysis
+API constraints; add after IG/YT stable
+v2
+Creator search / discovery
+Requires indexed creator database; impossible with on-demand scraping
+v2
+Team workspaces / multi-seat
+Account model complexity; out of proportion with MVP value
+v2
+Campaign management
+Separate product surface
+v3
+Scheduled / background scraping
+Violates near-zero-cost constraint permanently
+Never (by design)
+11. Core Workflows
+11.1 Public Analysis Workflow
+Step
+Actor
+Action
+Output
+1
+Brand
+Enters Instagram or YouTube handle
+Input validated; platform detected
+2
+System
+Checks Supabase cache: scored in last 24h?
+Cache hit → skip to Step 7; Cache miss → continue
+3
+System
+Spawns scraping job for the profile (YouTube: API; Instagram: managed service)
+Job ID created; progress UI begins
+4
+System
+Extracts public metrics. If private/inaccessible → routes to private state (7.4)
+Raw data stored OR private state shown
+5
+System
+Runs analytics engine: 4 sub-scores + weighted final score
+Score object with confidence_level = Medium
+6
+System
+Renders dashboard report
+Score, breakdown, authenticity risk displayed
+7
+Brand
+Reviews report; optionally invites creator
+Invite flow triggered if Pro tier
+⚠️ PRIVATE PROFILE PATH
+Private Path: If profile is private or scraping fails at Step 4, system surfaces available metadata, displays “Analysis Unavailable,” explains why, and presents the creator invite CTA. No score generated. No fabricated data. Score integrity depends on this being absolute.
+11.2 Verified Analysis Workflow (Invite-Based)
+Step
+Actor
+Action
+Output
+1
+Brand
+Clicks “Invite to Verify” on existing report (Pro tier)
+Invite modal opens
+2
+System
+Generates unique invite token + URL; stored with 72h expiry
+Invite link generated
+3
+Brand
+Sends link to creator via email or DM
+Creator notified outside platform
+4
+Creator
+Clicks link; reviews permissions; authenticates via OAuth
+Token stored encrypted in Supabase
+5
+System
+Pulls verified analytics via API; re-runs 4 sub-scores
+confidence_level upgrades to High
+6
+System
+Notifies brand: “Creator verified — updated report ready”
+Brand sees refreshed report with Verified badge
+12. Scoring Methodology
+🔬 METHODOLOGY PRINCIPLE
+Every sub-score has a documented definition, formula, data source, and confidence level. The methodology is version-controlled. Every stored score references the formula version used. Published at creatorscore.com/methodology.
+12.1 MVP Scoring Dimensions (Formula v1.0)
+Dimension
+Weight
+What It Measures
+MVP
+Engagement Authenticity
+35%
+Whether engagement patterns look organic or artificially inflated
+v1.0 ✔
+Audience Quality
+30%
+Proportion of real, active humans vs bots and purchased followers
+v1.0 ✔
+Growth Health
+20%
+Whether follower and engagement growth is organic, spike-heavy, or declining
+v1.0 ✔
+Content Consistency
+15%
+Posting cadence reliability and niche coherence over 90 days
+v1.0 ✔
+Conversion Intent
+v2
+Signals followers take real-world actions (requires verified data)
+v2
+Brand Safety
+v2
+Absence of content risk signals, controversy history (NLP pipeline)
+v2
+Pricing Fairness
+v2
+Alignment between expected rate and delivered value metrics
+v2
+Final Score = Σ (sub-score × weight) × 10   [normalised to 0–1000]
+🎯 DESIGN RATIONALE
+Why 4 dimensions for MVP? Fewer = more defensible. Each dimension is measurable from public data without complex NLP or OAuth-only signals. Conversion Intent, Brand Safety, and Pricing Fairness are deferred because their proxy signals are weak in public mode. Ship 4 strong dimensions, validate the model, then expand to 7 in v2.
+12.2 Sub-Score Definitions
+Engagement Authenticity (35%)
+Attribute
+Detail
+Definition
+Measures whether engagement patterns are consistent with organic human behaviour or show statistical signatures of artificial inflation
+Formula
+Base: (avg_likes + avg_comments) / follower_count × 100. Penalties for: comment-to-like ratio outliers (> 3σ from platform baseline), engagement spikes uncorrelated with follower growth, comment token entropy below threshold
+Medium Confidence
+Post metrics via managed scraping; platform engagement benchmarks by category/tier; comment text sample analysis
+High Confidence
+Verified API: impressions, reach, saves, profile visits
+Audience Quality (30%)
+Attribute
+Detail
+Definition
+Estimates the proportion of followers that are real, active humans with genuine interest in the content
+Formula
+1 − estimated_inauthentic_follower_ratio. Estimated using: follower growth velocity anomalies, engagement-to-follower decay curve, follower account quality heuristics
+Medium Confidence
+Follower count history (approximated), engagement rate vs. tier benchmarks, platform fraud pattern library
+High Confidence
+Verified: can sample follower demographics and account age distribution
+Growth Health (20%)
+Attribute
+Detail
+Definition
+Evaluates whether follower and engagement growth trajectories are organic, spike-heavy (bought followers), or declining (audience attrition)
+Formula
+Growth score = f(growth_rate_30d, growth_rate_90d, spike_coefficient). Spike detection: growth events > 2σ above rolling mean penalised. Linear regression on available points for trend direction
+Confidence Note
+Historical growth data often unavailable in public scrape; estimated from current-state heuristics. This limitation is disclosed on the report.
+Content Consistency (15%)
+Attribute
+Detail
+Definition
+Assesses how reliably the creator produces content in a defined cadence and niche — signals audience expectation-setting and brand partnership predictability
+Formula
+Frequency: posts_last_90d / expected_frequency_for_tier. Niche coherence: TF-IDF topic clustering across last 20 posts; coherence = 1 − topic_entropy. Penalty for > 30-day posting gaps
+Medium Confidence
+Post timestamps, post captions for NLP; last 12 public posts analysed
+13. Technical Architecture
+13.1 Architecture Principle
+🚨 ARCHITECTURE PRINCIPLE
+Frontend + API on Vercel. Database + Auth on Supabase. Scraping on a separate service. Do not shove browser automation into serverless purity. That path leads to suffering.
+13.2 Stack
+Layer
+Technology
+Rationale
+Frontend
+Next.js 14 (App Router) + TypeScript + Tailwind CSS
+SSR for fast initial load; App Router for nested layouts; zero-runtime CSS
+Backend / API
+Next.js API Routes + Server Actions
+Collocated with frontend; no separate server in MVP
+Database
+Supabase (PostgreSQL + Auth + Storage)
+Free tier sufficient for MVP; handles auth, relational data, and file storage
+Scraping — Instagram
+ScraperAPI or BrightData (managed service, called via HTTP)
+Removes Playwright-on-Vercel cold-start problem; handles proxy rotation; pay-per-use at MVP volume
+Scraping — YouTube
+YouTube Data API v3 (free tier)
+Official API; no scraping needed; structured, stable
+Hosting
+Vercel (Hobby → Pro as needed)
+Zero-config Next.js; edge functions for latency-sensitive routes
+OAuth (Creator)
+Instagram Basic Display API + YouTube OAuth
+Official API for verified mode; no ToS violation on creator-side data
+Queue (MVP)
+Supabase Postgres jobs table
+Avoids Redis/BullMQ dependency; sufficient for MVP throughput
+13.3 Playwright on Vercel — Decision Table
+Option
+Approach
+Cost
+Complexity
+Recommendation
+A
+ScraperAPI / BrightData as managed service; call via HTTP from Next.js
+~$0–50/mo at MVP volume
+Low
+PREFERRED — use this
+B
+Separate Playwright service on Railway or Render; call from Vercel via API
+~$5–20/mo
+Medium
+Good if A unavailable
+C
+Vercel Pro + @sparticuz/chromium; 3008MB memory, 60s timeout
+Vercel Pro ($20/mo)
+Medium
+Acceptable fallback
+D
+Vercel Hobby with raw Playwright
+$0
+Low
+DO NOT USE — will fail in production
+13.4 Data Model (Core Tables)
+Table
+Key Fields
+Purpose
+profiles
+id, email, account_type (brand|creator), subscription_tier, search_credits_used, created_at
+Brand and creator accounts
+creator_handles
+id, handle, platform, last_scraped_at, raw_data_json, score_id, is_private, partial_metadata_json
+Cached scrape results; partial_metadata_json stores private profile data
+scores
+id, handle_id, overall_score, sub_scores_json, confidence_level, formula_version, created_at
+Scored results with full breakdown and formula version tag
+invites
+id, token, brand_id, handle, expires_at, accepted_at, creator_id
+Brand-to-creator invite tokens
+search_history
+id, brand_id, handle, platform, score_id, result_type (scored|private|failed), created_at
+Brand search audit trail
+13.5 Score Computation Pipeline
+Scrape job completes → raw_data_json written to creator_handles table
+Score worker triggered (Next.js Server Action or API route)
+4 sub-score functions executed in parallel against raw_data_json
+Weighted sum computed → normalised to 0–1000
+Confidence level determined from data completeness
+Score record written with formula_version tag
+Result returned to frontend; dashboard renders
+Modular architecture: each sub-score is an independent function — adding v2 dimensions requires zero pipeline refactor
+14. Risks & Constraints
+Risk
+Severity
+Likelihood
+Mitigation
+Instagram DOM breakage / rate limiting
+High
+High
+Use managed scraping service with proxy rotation; clean failure handling routes to private state
+Playwright on Vercel cold-start failure
+High
+High
+Do not run Playwright on Vercel serverless; use Option A or B from Section 13.3
+YouTube API v3 quota exhaustion (10K units/day free)
+Medium
+Medium
+Cache aggressively (24h); ~5 units/analysis = ~2K searches/day before paid tier
+Legal challenge: scraping ToS violation
+High
+Low-Medium
+Public data only; no auth-based scraping; follow robots.txt; add ToS + Privacy Policy; monitor hiQ v. LinkedIn
+Score gaming by creators
+Medium
+Medium
+Formula version-controlled, not fully public; surface signals creators cannot easily manipulate
+Authenticity risk terminology disputed
+Low
+Medium
+Using “Authenticity Risk” not “Fraud Risk”; signals are heuristic; disclaim accordingly
+MVP over-engineering delaying launch
+High
+Medium
+Scope locked to Section 10.1 feature list; ship with 3 dimensions if needed and hotfix in week 2
+14.1 Hard Constraints
+Near-zero infrastructure cost: Supabase free tier + Vercel + managed scraping service at pay-per-use. No Redis, no Kafka, no dedicated fleet.
+On-demand only: absolutely no scheduled scraping, cron jobs, or background collection. Every scrape is triggered by a user action.
+Both platforms required: YouTube AND Instagram are mandatory in MVP. Neither may be deferred.
+Separate scraping pipelines: YouTube and Instagram must be engineered and debugged as independent systems.
+No fabricated scores: system refuses to score private or inaccessible profiles under all circumstances.
+Modular scoring: each sub-score is an independent function. Adding v2 dimensions requires no pipeline refactor.
+15. Future Roadmap
+v2 — Q4 2025: Discover & Compare
+Feature
+Value Driver
+Complexity
+Creator self-registration
+Enables two-sided network; creator-owned profiles
+Medium
+Public creator profile pages
+Dependent on self-registration; brand acquisition flywheel
+Medium
+Conversion Intent scoring
+Completes scoring model; high confidence with verified OAuth
+Medium
+Brand Safety scoring
+Required for enterprise/agency buyers
+High
+Pricing Fairness scoring + sponsorship pricing
+Completes 7-dimension model; strong agency use case
+Medium
+TikTok analysis
+Expands TAM to highest-growth creator platform
+High
+Creator search & discovery
+Transforms product from reactive to proactive
+High
+Side-by-side creator comparison
+High agency demand; increases decisions-per-session
+Medium
+Score dispute flow
+Creator trust; data quality improvement
+Low
+PDF report export
+Agency share-to-client workflow
+Low
+Team workspaces & multi-seat
+Agency tier growth; seat-based pricing
+Medium
+v3 — Q1 2026: Campaign Intelligence
+Brief-to-creator matching: AI suggests top-scoring creators by niche, format, and budget
+Campaign tracking: monitor post-sponsorship engagement delta against pre-campaign score
+Competitive benchmarking: how does this creator score vs. others in this niche?
+v4 — Q2 2026: Creator Marketplace
+Creator-owned profiles discoverable by brands without direct search
+Creator media kit builder powered by CreatorScore data
+Inbound brand enquiry flow; deal tracking begins
+v5 — 2026+: Platform & API Layer
+Public CreatorScore API for programmatic scoring queries
+White-label reports for agencies
+Score webhooks: subscribe to score changes on watched creators
+Creator score history: the credit score metaphor fully realised
+CreatorScore PRD v2.1
+This document is confidential and intended for internal team and investor use only.
+Version controlled. All score methodology changes require version increment and re-approval.

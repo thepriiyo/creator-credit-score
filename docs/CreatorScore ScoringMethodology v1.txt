@@ -1,0 +1,820 @@
+CreatorScore
+Scoring Methodology Document
+MVP Edition — Deterministic Creator Intelligence
+Version 1.0  |  Confidential  |  2026
+
+1. Overview
+
+CreatorScore produces a single Creator Credit Score (0–1000) that gives brands a transparent, deterministic, data-driven assessment of a creator's quality. The score is derived from four measurable dimensions computed against public or verified platform data from YouTube and Instagram.
+
+Attribute
+Public Mode
+Verified Mode
+Data Source
+On-demand Playwright scrape
+Platform OAuth (creator-connected)
+Confidence
+Medium
+High
+Score Accuracy
+Good — directional
+Best — comprehensive
+Data Completeness
+60–80% typical
+90–100% typical
+Scrape Frequency
+On-demand, 24h cache
+On-demand, real-time API
+
+2. Scoring Philosophy
+
+2.1 What CreatorScore Measures
+CreatorScore measures observable, public signals of creator quality across four independently validated dimensions. Every metric in the model is derived from a countable, measurable data point — not algorithmic inference or AI prediction.
+
+	•	Engagement authenticity: whether audience interaction reflects genuine human behavior
+	•	Audience quality: whether the follower base is consistent with organic, healthy growth
+	•	Growth health: whether the creator's trajectory is stable and sustainable
+	•	Content consistency: whether the creator maintains reliable, predictable publishing behavior
+
+2.2 What CreatorScore Does NOT Measure
+	•	Predicted campaign ROI or conversion rates
+	•	Audience demographics or psychographics (Post-MVP)
+	•	Brand safety or content appropriateness (Post-MVP)
+	•	Sponsorship pricing fairness (Post-MVP)
+	•	Creator personality or long-term relationship fit
+	•	Platform algorithm performance or reach predictions
+
+2.3 Core Principle: No Black Box
+Every sub-score is traceable to a specific formula applied to specific raw data inputs. A brand can ask 'why is this score 620?' and receive a precise, dimension-by-dimension explanation referencing real numbers from the creator's profile. There is no hidden model, no AI inference layer, and no opaque weighting.
+
+2.4 This Is Creator Due Diligence
+CreatorScore is the creator economy equivalent of a credit bureau report. It surfaces risk signals, quality indicators, and behavioral patterns — giving brands a structured, defensible basis for evaluation. It is not a guarantee of performance, and it does not replace human judgment in final partnership decisions.
+
+3. Data Inputs
+
+All inputs are collected via on-demand Playwright scraping (Public Mode) or platform OAuth API (Verified Mode). The following tables define every raw data point ingested by the scoring engine.
+
+3.1 YouTube Inputs
+Input
+Type
+Notes
+subscriber_count
+integer
+Total channel subscribers
+total_video_count
+integer
+All published videos
+channel_age_days
+integer
+Days since channel creation
+last_20_videos[]
+array
+Array of recent video objects
+video.views
+integer
+Per-video view count
+video.likes
+integer
+Per-video like count
+video.comments
+integer
+Per-video comment count
+video.published_at
+timestamp
+ISO 8601 publish datetime
+video.duration_seconds
+integer
+Video length in seconds
+video.title
+string
+Video title text
+recent_comments[]
+array
+Sample comments per video (up to 20)
+channel_verified
+boolean
+YouTube checkmark status
+
+3.2 Instagram Inputs
+Input
+Type
+Notes
+follower_count
+integer
+Total followers
+following_count
+integer
+Accounts followed
+total_post_count
+integer
+All published posts
+account_age_days
+integer
+Estimated from earliest scraped post
+last_12_posts[]
+array
+Array of recent post objects
+post.likes
+integer
+Per-post like count (if public)
+post.comments
+integer
+Per-post comment count
+post.published_at
+timestamp
+ISO 8601 publish datetime
+post.type
+string
+'image' | 'reel' | 'carousel'
+recent_comments[]
+array
+Sample comments per post (up to 10)
+bio_text
+string
+Profile bio content
+is_verified
+boolean
+Meta blue check status
+is_private
+boolean
+Account privacy flag
+
+3.3 Verified Mode Additional Inputs
+When a creator connects their account, the following additional data becomes available via the platform API, unlocking higher-fidelity scoring:
+
+Input
+Platform
+Unlocks
+audience_country_breakdown
+Both
+Audience Quality dimension
+audience_age_breakdown
+Both
+Audience Quality dimension
+follower_growth_30d / 90d
+Both
+Growth Health dimension
+reach_per_post
+Instagram
+Engagement Authenticity
+impressions_per_post
+Instagram
+Engagement Authenticity
+youtube_analytics.watch_time
+YouTube
+Growth Health + Authenticity
+youtube_analytics.unique_viewers
+YouTube
+Audience Quality
+
+4. Metric Definitions & Formulas
+
+Each dimension contains multiple metrics. All metrics are normalized to a 0–100 scale before being combined into a dimension score. The dimension score is then weighted and summed to produce the final Creator Credit Score.
+
+Dimension A: Engagement Authenticity  (Max 250 pts)
+Measures whether a creator's audience interaction reflects genuine human behavior versus artificial inflation. The most fraud-sensitive dimension.
+
+A1. Engagement Rate (ER)
+The ratio of total interactions (likes + comments) to audience size, averaged across the most recent content sample. Benchmarked against follower tier to account for the natural ER decline at scale.
+
+Formula:
+ER = mean((likes_i + comments_i) / followers) × 100   [across last N posts/videos]
+
+Variables:
+	•	likes_i = likes on post i
+	•	comments_i = comments on post i
+	•	followers = current follower/subscriber count
+	•	N = 12 (Instagram) or 20 (YouTube)
+
+Normalization
+Logic
+Confidence
+Tiered band
+ER benchmarked against creator tier: Nano (1K–10K): >5% = 100pts, Micro (10K–100K): >3% = 100pts, Mid (100K–1M): >1.5% = 100pts, Macro (1M+): >0.8% = 100pts. Score scales linearly within each band. Cap at 100.
+
+
+A2. Comment-to-Like Ratio (CLR)
+A healthy ratio of comments to likes suggests active, deliberate audience participation rather than passive like-farming. Extremely high or low ratios are suspicious.
+
+Formula:
+CLR = mean(comments_i / max(likes_i, 1))   [across last N posts]
+
+Variables:
+	•	comments_i = comment count on post i
+	•	likes_i = like count on post i
+	•	max(..., 1) prevents division-by-zero
+
+Normalization
+Logic
+Confidence
+Banded
+Healthy range: 0.03–0.15. Score 100 if within range. Score scales down linearly outside range. Score 0 if CLR < 0.005 or CLR > 0.5.
+
+
+A3. Engagement Variance Score (EVS)
+Genuine engagement fluctuates naturally across content. Suspiciously uniform engagement (identical likes across many posts) is a bot signal. High variance is also penalized as it may indicate viral outliers distorting the signal.
+
+Formula:
+EVS = 1 - (std(engagement_rates) / mean(engagement_rates))
+
+Variables:
+	•	engagement_rates = array of per-post ER values
+	•	std() = standard deviation
+	•	mean() = arithmetic mean
+	•	Result is clamped to [0, 1] then scaled to 0–100
+
+Normalization
+Logic
+Confidence
+Clamped 0–1 → 0–100
+EVS < 0.1: suspicious uniformity → score 20. EVS 0.1–0.6: healthy variance → score 60–100 linearly. EVS > 0.6: excessive volatility → score = 60 - (EVS - 0.6) × 100, min 20.
+
+
+A4. Comment Quality Score (CQS)   [Public Mode: Proxy]
+In public mode, comment text is sampled. The CQS penalizes posts with a high proportion of emoji-only or single-word comments, which are common bot patterns. In verified mode, this metric gains higher confidence from reach/impression data.
+
+Formula:
+CQS = 1 - (emoji_only_comments / total_sampled_comments)
+
+Variables:
+	•	emoji_only_comments = comments consisting solely of emojis or 1 token
+	•	total_sampled_comments = min(20, available) per post, averaged across N posts
+	•	Result scaled to 0–100
+
+Normalization
+Logic
+Confidence
+Linear 0–100
+CQS = (1 - ratio) × 100. If sampled_comments < 10, apply 20-point confidence penalty to this metric only.
+
+
+Dimension B: Audience Quality  (Max 250 pts)
+Measures whether the follower/subscriber base exhibits characteristics of real, engaged humans rather than purchased or bot-inflated audiences.
+
+B1. Follower-to-Following Ratio (FFR)
+A high ratio of followers to accounts followed indicates organic audience attraction. A creator who follows 50,000 accounts but has 60,000 followers exhibits a follow-for-follow pattern, which is a quality signal degrader on Instagram.
+
+Formula:
+FFR = followers / max(following, 1)   [Instagram only]
+
+Variables:
+	•	followers = follower count
+	•	following = accounts the creator follows
+	•	YouTube: this metric is omitted (not applicable); weight redistributed
+
+Normalization
+Logic
+Confidence
+Capped log scale
+FFR < 0.5: score 0. FFR 0.5–2: score 0–50 linearly. FFR 2–10: score 50–80. FFR 10–100: score 80–95. FFR > 100: score 100.
+
+
+B2. Engagement-to-Follower Consistency Score (EFCS)
+If a creator has 500K followers but consistently receives only 100 likes per post (0.02% ER), this is a significant audience quality red flag. EFCS compares observed ER against minimum expected ER for the tier.
+
+Formula:
+EFCS = observed_ER / expected_min_ER_for_tier
+
+Variables:
+	•	observed_ER = A1 metric value (raw, not normalized)
+	•	expected_min_ER_for_tier = tier floor: Nano 2%, Micro 1%, Mid 0.5%, Macro 0.3%
+	•	EFCS capped at 2.0 (overperformers do not get extra credit beyond 2x)
+
+Normalization
+Logic
+Confidence
+Ratio → 0–100
+EFCS ≥ 1.0: score 100. EFCS 0.5–1.0: score 50–100 linearly. EFCS 0.1–0.5: score 0–50 linearly. EFCS < 0.1: score 0.
+
+
+B3. Growth-Engagement Coherence (GEC)
+A creator who gained 200K followers last month but whose per-post engagement did not change proportionally likely purchased followers. GEC compares growth signals against engagement signals for coherence.
+
+Formula:
+GEC = delta_engagement_rate / max(delta_follower_pct, 0.001)
+
+Variables:
+	•	delta_engagement_rate = ER_last_6_posts - ER_prior_6_posts
+	•	delta_follower_pct = estimated follower growth % (inferred from post performance trend)
+	•	In verified mode: uses real growth API data. In public mode: approximated.
+	•	Result normalized: coherent = near 1.0, incoherent = far from 1.0
+
+Normalization
+Logic
+Confidence
+Deviation from 1.0
+Score 100 if GEC in [0.7, 1.5]. Score scales down linearly outside. Score 20 if GEC < 0.2 or GEC > 3.0. In public mode, apply 15-point uncertainty buffer.
+
+
+Dimension C: Growth Health  (Max 250 pts)
+Measures whether the creator's trajectory is stable, sustainable, and consistent with organic platform growth. Does not reward viral spikes. Rewards steady, compounding momentum.
+
+C1. Content Performance Trend (CPT)
+Are the creator's recent videos/posts performing better or worse than their older ones? An upward trend indicates healthy momentum. A sharp decline may indicate waning audience interest or algorithm demotion.
+
+Formula:
+CPT = mean(ER_recent_half) / mean(ER_older_half)
+
+Variables:
+	•	ER_recent_half = engagement rates of the most recent N/2 posts
+	•	ER_older_half = engagement rates of the N/2 posts before that
+	•	N = 12 (Instagram) or 20 (YouTube)
+	•	CPT = 1.0 means stable. > 1.0 = growing. < 1.0 = declining.
+
+Normalization
+Logic
+Confidence
+Ratio → 0–100
+CPT ≥ 1.2: score 100. CPT 1.0–1.2: score 80–100. CPT 0.8–1.0: score 50–80. CPT 0.5–0.8: score 20–50. CPT < 0.5: score 0.
+
+
+C2. Subscriber/Follower Velocity Proxy (FVP)
+In public mode, absolute follower growth rate is not directly observable. FVP proxies growth velocity by comparing the creator's current follower count against the estimated posts-per-follower ratio benchmarked by account age.
+
+Formula:
+FVP = (followers / account_age_days) / benchmark_daily_growth_rate_for_tier
+
+Variables:
+	•	followers = current follower count
+	•	account_age_days = days since account creation
+	•	benchmark_daily_growth_rate_for_tier = tier-specific reference rate (e.g., Micro: 50 followers/day)
+	•	In verified mode: replaced by real 30d/90d growth API data
+
+Normalization
+Logic
+Confidence
+Ratio → 0–100
+FVP ≥ 2.0: score 100. FVP 1.0–2.0: score 80–100. FVP 0.5–1.0: score 50–80. FVP 0.2–0.5: score 20–50. FVP < 0.2: score 0.
+
+
+C3. Engagement Spike Anomaly Score (ESAS)
+A sudden 10x engagement spike on a single post — absent in adjacent posts — may indicate paid promotion or purchased engagement for that piece of content. ESAS penalizes outlier-driven inflation.
+
+Formula:
+ESAS = 1 - (outlier_post_count / N)
+
+Variables:
+	•	outlier_post_count = posts where ER > mean_ER × 3.0 (3-sigma heuristic)
+	•	N = total posts in sample
+	•	Result represents the fraction of 'normal' posts
+
+Normalization
+Logic
+Confidence
+Proportion → 0–100
+ESAS × 100. If no outliers: score 100. Each outlier post removes (100/N) points. Minimum score 10 (never full zero from this metric alone).
+
+
+Dimension D: Content Consistency  (Max 250 pts)
+Measures whether the creator maintains a predictable, reliable publishing schedule. Brands need creators who are active and dependable — not creators who post in bursts then disappear.
+
+D1. Posting Frequency Score (PFS)
+How frequently does the creator publish content? Benchmarked against reasonable platform expectations for each creator tier.
+
+Formula:
+PFS = posts_per_30_days / benchmark_posts_per_30_days_for_tier
+
+Variables:
+	•	posts_per_30_days = (N posts) / (date_range_days / 30)
+	•	date_range_days = days between oldest and newest post in sample
+	•	benchmark_posts_per_30_days_for_tier: YouTube 4–8/mo, Instagram 8–16/mo
+	•	PFS capped at 1.5 (overposting does not earn extra credit)
+
+Normalization
+Logic
+Confidence
+Ratio → 0–100
+PFS ≥ 1.0: score 100. PFS 0.75–1.0: score 75–100 linearly. PFS 0.5–0.75: score 50–75. PFS 0.25–0.5: score 25–50. PFS < 0.25: score 0.
+
+
+D2. Posting Interval Variance (PIV)
+A creator who posts every 3.5 days consistently is more reliable than one who posts 3 times in one day then nothing for 30 days. PIV measures the standard deviation of gaps between posts.
+
+Formula:
+PIV = std(interval_days) / mean(interval_days)   [Coefficient of Variation]
+
+Variables:
+	•	interval_days = array of day-gaps between consecutive posts
+	•	std() = standard deviation
+	•	mean() = average interval
+	•	Lower PIV = more consistent schedule
+
+Normalization
+Logic
+Confidence
+Inverted CoV → 0–100
+PIV ≤ 0.2: score 100. PIV 0.2–0.5: score 100 - ((PIV-0.2)/0.3 × 50) → 50–100. PIV 0.5–1.0: score 50 - ((PIV-0.5)/0.5 × 30) → 20–50. PIV > 1.0: score 20.
+
+
+D3. Recency Score (RS)
+A creator who last posted 8 months ago is not relevant to a brand regardless of their historical scores. RS heavily penalizes inactivity.
+
+Formula:
+RS = max(0, 1 - (days_since_last_post / 60))
+
+Variables:
+	•	days_since_last_post = calendar days between most recent post and analysis date
+	•	60-day decay window: creators inactive > 60 days score 0 on this metric
+	•	Linear decay from 1.0 (today) to 0.0 (60+ days ago)
+
+Normalization
+Logic
+Confidence
+Linear decay → 0–100
+0 days: 100. 15 days: 75. 30 days: 50. 45 days: 25. 60+ days: 0. Scale: RS × 100.
+
+
+
+5. Normalization System
+
+All raw metric outputs are converted to a 0–100 normalized score before weighting. Three normalization patterns are used across the model, chosen based on the statistical distribution of each metric.
+
+5.1 Tiered Band Normalization
+Used when metric benchmarks vary significantly by creator size. Tiers prevent small creators from being unfairly penalized against large-account benchmarks.
+
+Tier
+Follower Range
+ER Floor
+ER Target
+Daily Growth Ref
+Nano
+1K – 10K
+2%
+5%
+10/day
+Micro
+10K – 100K
+1%
+3%
+50/day
+Mid
+100K – 1M
+0.5%
+1.5%
+300/day
+Macro
+1M+
+0.3%
+0.8%
+2000/day
+
+5.2 Linear Band Normalization
+Used when the relationship between raw value and quality is approximately linear within a defined range. Values below the minimum floor score 0; values at or above the ceiling score 100.
+normalized = clamp((raw - floor) / (ceiling - floor), 0, 1) × 100
+
+5.3 Ratio Normalization (CPT, EFCS, GEC)
+Used for metrics that produce a ratio around 1.0, where 1.0 represents parity with benchmark. Scores are centered on 1.0 and scaled symmetrically.
+normalized = clamp(ratio / ratio_cap, 0, 1) × 100
+
+5.4 Inverted Normalization (PIV)
+Used when a lower raw value is better (e.g., lower variance is more consistent). The raw value is inverted before scaling.
+normalized = clamp(1 - (raw / cap), 0, 1) × 100
+
+5.5 Data Completeness Penalty
+If fewer than the minimum required data points are available for a metric, a completeness penalty is applied to that metric only:
+adjusted_score = raw_score × (available_points / required_points)^0.5
+	•	This is a square-root penalty — a partial dataset is not punished as harshly as zero data
+	•	Metric is marked as 'low confidence' in the output if adjusted
+	•	Dimension score reflects the average of available metrics only
+
+6. Weighting System
+
+Dimension weights reflect the relative importance of each signal category to a brand's core evaluation goal: identifying creators with genuine, quality audiences who post reliably.
+
+Dimension
+Weight
+Max Points
+Rationale
+Engagement Authenticity
+30%
+300
+Highest fraud risk; brands most burned by fake engagement
+Audience Quality
+25%
+250
+Directly tied to campaign reach quality
+Growth Health
+25%
+250
+Indicates creator trajectory and future value
+Content Consistency
+20%
+200
+Table stakes — brands need reliable creators
+TOTAL
+100%
+1000
+
+
+6.1 Weight Rationale
+Engagement Authenticity (30%) receives the highest weight because fake engagement is the most common and most costly brand mistake in the creator economy. A creator with 2M followers and 0.02% ER is a liability, not an asset.
+
+Audience Quality (25%) is weighted second because even real engagement from a bought or mismatched audience delivers poor campaign results.
+
+Growth Health (25%) reflects creator trajectory. A declining creator in good standing today may be an unreliable partner in 3 months.
+
+Content Consistency (20%) is the lowest weight because it is the most easily observable and brands often negotiate posting schedules contractually — but it remains a material signal.
+
+6.2 Within-Dimension Metric Weights
+Within each dimension, metrics are averaged with equal weight unless data is missing. If a metric cannot be computed (insufficient data), its weight is redistributed proportionally across available metrics.
+Dimension
+Metrics
+Each Weight
+Notes
+Engagement Authenticity
+A1, A2, A3, A4
+25% each
+A4 lower confidence in public mode
+Audience Quality
+B1, B2, B3
+33% each
+B1 omitted on YouTube; weight to B2+B3
+Growth Health
+C1, C2, C3
+33% each
+C2 lower confidence in public mode
+Content Consistency
+D1, D2, D3
+33% each
+All equally weighted
+
+7. Final Score Formula
+
+The Creator Credit Score is the weighted sum of four normalized dimension scores, each scaled to its maximum point allocation.
+
+7.1 Dimension Score Formula
+dim_score = mean(normalized_metrics_in_dimension) × max_points
+where max_points = 300 (EA), 250 (AQ), 250 (GH), 200 (CC)
+
+7.2 Total Creator Credit Score
+CCS = EA_score + AQ_score + GH_score + CC_score
+CCS range: 0 to 1000
+EA_score  = mean(A1_norm, A2_norm, A3_norm, A4_norm) × 300
+AQ_score  = mean(B1_norm, B2_norm, B3_norm) × 250
+GH_score  = mean(C1_norm, C2_norm, C3_norm) × 250
+CC_score  = mean(D1_norm, D2_norm, D3_norm) × 200
+
+7.3 Score Interpretation Bands
+Score Range
+Label
+Brand Interpretation
+850–1000
+Exceptional
+Top-tier creator. All signals strongly positive. Low risk.
+700–849
+Strong
+Solid creator quality. Minor gaps acceptable. Good fit for most brands.
+550–699
+Good
+Competent creator with some areas of weakness. Suitable for targeted campaigns.
+400–549
+Fair
+Notable risk signals present. Proceed with additional due diligence.
+250–399
+Weak
+Multiple red flags. High-risk engagement or consistency issues.
+0–249
+Poor
+Significant fraud signals or near-zero activity. Do not proceed without verification.
+
+7.4 Worked Example
+Creator: @example_creator | Platform: Instagram | Mode: Public
+
+Dimension
+Normalized (0–100)
+Score
+Key Driver
+Engagement Authenticity (A1–A4)
+74
+222 / 300
+Good ER, moderate comment quality
+Audience Quality (B1–B3)
+68
+170 / 250
+FFR strong, GEC slightly off
+Growth Health (C1–C3)
+55
+137 / 250
+Declining trend, 1 spike outlier
+Content Consistency (D1–D3)
+82
+164 / 200
+Regular schedule, recent post yesterday
+TOTAL CCS
+
+693 / 1000
+Rating: Good
+
+8. Confidence Model
+
+Every score is accompanied by a confidence label that communicates to the brand how much to trust the score. Confidence is a function of data completeness, mode, and scrape quality — not an override of the score itself.
+
+Label
+Mode
+Data Coverage
+Brand Meaning
+High
+Verified
+>= 90%
+Creator connected account. Full API data. Score is comprehensive and reliable.
+Medium
+Public
+>= 65%
+Good public scrape. Most signals available. Score is directionally strong.
+Low
+Public
+< 65%
+Partial data. Sparse profile or scrape gap. Score is indicative only — use with caution.
+
+8.1 Data Coverage Calculation
+coverage = (available_metrics / total_metrics_expected) × 100
+	•	total_metrics_expected = 10 (all platforms, all dimensions)
+	•	available_metrics = metrics successfully computed with sufficient data
+	•	Coverage < 65%: confidence = Low
+	•	Coverage 65–89%: confidence = Medium
+	•	Coverage >= 90% and mode = verified: confidence = High
+
+8.2 Confidence Does Not Cap the Score
+A creator with a Low confidence score of 820 is NOT treated as if their score is only 400. The confidence label is displayed alongside the score as context. Brands are informed of the data limitation and encouraged to invite the creator to Verified mode for a more complete picture.
+
+9. Risk Flags
+
+Risk flags are non-blocking qualitative warnings surfaced alongside the score. They help brands identify specific areas requiring due diligence without overriding the numeric score.
+
+Flag
+Severity
+Trigger Condition
+SUSPICIOUS_ENGAGEMENT
+High
+EVS < 0.1 (uniform engagement across all posts) OR A1 ER > 4x tier benchmark
+LOW_COMMENT_QUALITY
+Medium
+CQS < 40 (more than 60% emoji-only or single-token comments)
+AUDIENCE_FOLLOWER_MISMATCH
+High
+EFCS < 0.2 (engagement far below tier floor for follower count)
+FOLLOW_FOR_FOLLOW_PATTERN
+Medium
+FFR < 1.0 (following nearly as many as followers) — Instagram only
+DECLINING_ENGAGEMENT
+Medium
+CPT < 0.7 (recent posts performing 30%+ below older posts)
+ENGAGEMENT_SPIKE_DETECTED
+Medium
+ESAS < 0.7 (>30% of posts are statistical outliers)
+INACTIVE_CREATOR
+High
+RS = 0 (no post in 60+ days)
+IRREGULAR_POSTING
+Low
+PIV > 1.0 (posting schedule highly erratic)
+LOW_DATA_AVAILABILITY
+Info
+Coverage < 65% — score is indicative only
+PRIVATE_PROFILE
+Info
+Account could not be scraped. No score generated.
+NEW_ACCOUNT
+Info
+Account age < 90 days. Insufficient historical data.
+
+9.1 Flag Display Rules
+	•	Flags are shown in the dashboard below the score card
+	•	High severity flags are shown in red with a warning icon
+	•	Medium severity flags are shown in amber
+	•	Low and Info flags are shown in grey
+	•	Each flag includes a 1-sentence plain-English explanation
+	•	Multiple flags of the same severity are collapsed with an expand option
+
+10. Public vs Verified Mode Differences
+
+The scoring logic is identical across both modes. The difference is data richness, which affects confidence labels and the accuracy of specific metrics.
+
+Metric
+Public Mode
+Verified Mode
+A1 Engagement Rate
+Computed from scraped likes/comments
+Computed from API reach + interactions
+A4 Comment Quality
+Sample of public comments (low N)
+Full comment data with verified counts
+B1 FFR
+Scraped follower/following counts
+Same (already public data)
+B3 GEC
+Approximated from post trend proxy
+Real API growth data — high confidence
+C2 FVP
+Approximated from account age + posts
+Replaced by real 30d/90d growth data
+Audience Demographics
+Not available
+Country, age breakdown from API
+Confidence Label
+Medium (if coverage >= 65%)
+High (always if coverage >= 90%)
+Score Accuracy
+Good. Directional.
+Comprehensive. Highly reliable.
+
+10.1 Scoring Engine Compatibility
+The scoring engine receives a normalized NormalizedProfile object regardless of mode. Public and Verified modes produce the same output schema — only the input data quality and confidence metadata differ. This means no separate scoring codebase is needed for MVP.
+
+11. Explainability Layer
+
+Every score must be explainable to a brand in plain English. The explainability layer converts numeric scores and metric values into human-readable insight statements.
+
+11.1 Score Card Output Format
+Field
+Example Value
+Source
+Display
+Creator Credit Score
+693
+CCS formula
+Large ring/number, 0–1000
+Score Band
+Good
+Band table
+Color label below score
+Confidence
+Medium
+Coverage calc
+Badge next to score
+Engagement Auth.
+74 / 100
+EA normalized avg
+Dimension bar chart
+Audience Quality
+68 / 100
+AQ normalized avg
+Dimension bar chart
+Growth Health
+55 / 100
+GH normalized avg
+Dimension bar chart
+Content Consistency
+82 / 100
+CC normalized avg
+Dimension bar chart
+Risk Flags
+DECLINING_ENGAGEMENT
+Flag triggers
+Warning cards below bars
+Scraped At
+May 2, 2026
+Scrape timestamp
+Small metadata footer
+
+11.2 Insight Sentence Templates
+The system generates 1–2 plain-English sentences per dimension. Templates are filled with real data values:
+
+	•	Engagement Authenticity: 'Engagement rate of [X%] is [above/below] the [tier] benchmark of [Y%], with [consistent/erratic] patterns across [N] recent posts.'
+	•	Audience Quality: 'Follower-to-following ratio of [X] suggests [organic/follow-for-follow] growth behavior.'
+	•	Growth Health: 'Recent posts are performing [X%] [better/worse] than older content, indicating a [growing/declining] trend.'
+	•	Content Consistency: 'Creator posts approximately [X] times per month with [low/moderate/high] schedule variance. Last post was [Y days] ago.'
+
+11.3 Drill-Down Availability
+Each dimension card in the dashboard is expandable. Expanded view shows individual metric scores (A1–A4, B1–B3, etc.) with their raw values and normalized scores. This allows a technically sophisticated brand to audit the score down to the formula level.
+
+12. Limitations & Ethical Constraints
+
+12.1 What This Score Is
+	•	A structured, data-driven due diligence tool for brand-creator evaluation
+	•	A transparency layer that surfaces observable public signals
+	•	A standardized framework for comparing creator quality across platforms
+	•	A starting point for brand decision-making, not a final verdict
+
+12.2 What This Score Is Not
+	•	Not a prediction of campaign ROI, conversion rates, or revenue
+	•	Not a definitive fraud detection system or legal judgment of dishonesty
+	•	Not a real-time signal — public mode scores reflect a point-in-time scrape
+	•	Not a measure of content quality, creativity, or brand fit
+	•	Not a substitute for reviewing a creator's actual content
+
+12.3 Known Limitations
+Limitation
+Detail
+Public data only
+Instagram hides likes on some posts. YouTube may throttle comment access. Partial data is scored with completeness penalties.
+No audience demographics
+Without Verified Mode, we cannot confirm audience country, age, or interests.
+Scrape fragility
+Platform HTML changes can break parsers. Scores may be temporarily unavailable during outages.
+Proxy metrics
+Growth velocity is approximated in public mode. True follower growth rate requires API access.
+24-hour staleness
+Cached scores are up to 24 hours old. Fast-moving creators may look different today.
+New accounts
+Accounts < 90 days old have insufficient historical data for reliable scoring.
+
+12.4 Ethical Constraints
+	•	CreatorScore does not score based on political views, religion, race, gender, or identity
+	•	Scores are never shared publicly or accessible to the creator being scored without brand consent
+	•	Verified data is used exclusively for scoring and is not retained beyond the cache window
+	•	Brands are explicitly informed that scores are quality indicators, not character judgments
+	•	Risk flags are framed as signals, not accusations — wording avoids definitive fraud language
+
+12.5 Recommended Use
+Use CreatorScore as one input in a broader creator evaluation process that also includes: reviewing actual content, checking brand alignment, interviewing the creator, and reviewing past campaign case studies. A score of 850 does not guarantee success. A score of 500 does not guarantee failure.

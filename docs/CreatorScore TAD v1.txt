@@ -1,0 +1,876 @@
+CreatorScore
+Technical Architecture Document
+MVP Implementation Guide
+Version 1.0  |  Confidential  |  2026
+
+1. Overview
+
+1.1 Product Summary
+CreatorScore is a creator intelligence SaaS for brands. A brand enters a public YouTube or Instagram handle and receives a Creator Credit Score (0–1000) derived from public or verified analytics. The score reflects four dimensions: Engagement Authenticity, Audience Quality, Growth Health, and Content Consistency.
+
+1.2 Modes
+Public Analysis
+On-demand scraping via Playwright. No account connection required. Medium confidence tier. Score reflects publicly available signals.
+Verified Analysis
+Creator connects their account via OAuth. Richer analytics from platform APIs. High confidence tier. Unlocks deeper audience data.
+
+1.3 Platforms (MVP)
+	•	YouTube — channel handle / @username
+	•	Instagram — public @handle
+
+1.4 MVP Scope
+IN SCOPE
+	•	Auth (Supabase Auth)
+	•	Landing page + search input
+	•	Platform detection from handle
+	•	On-demand scraping (Playwright)
+	•	Scoring engine (4 dimensions)
+	•	Brand dashboard (score card + breakdown)
+	•	24h caching layer
+	•	Invite creator flow
+	•	Verified creator OAuth flow
+
+OUT OF SCOPE (Post-MVP)
+	•	TikTok, LinkedIn, X
+	•	CRM, campaigns, sponsorship pricing
+	•	Payments, marketplace, team workspaces
+	•	API monetization, creator self-registration
+	•	Public creator profile pages
+
+2. Architecture Diagram
+
+The following ASCII diagram represents the complete end-to-end data flow for CreatorScore MVP.
+
+┌─────────────────────────────────────────────────────────────┐
+│                        BROWSER / CLIENT                     │
+│  Next.js App (Vercel)                                       │
+│  Landing → Search → Loading States → Dashboard              │
+└───────────────────────────┬─────────────────────────────────┘
+                            │  HTTPS API Call
+┌───────────────────────────▼─────────────────────────────────┐
+│                     NEXT.JS API ROUTES                      │
+│  /api/analyze  /api/report  /api/invite  /api/verify        │
+│  Rate limiting · Auth middleware · Request validation        │
+└──────────┬──────────────────────────┬────────────────────────┘
+           │                          │
+    ┌──────▼──────┐          ┌────────▼────────┐
+    │  CACHE CHECK │          │   SCRAPE QUEUE  │
+    │  Supabase    │  HIT     │   (on-demand)   │
+    │  cache_entries◄─────────┤                 │
+    └──────┬───────┘          └────────┬────────┘
+           │ MISS                      │
+           │              ┌────────────▼────────────────┐
+           │              │       SCRAPER LAYER          │
+           │              │  Playwright (external worker) │
+           │              │  ┌──────────┐ ┌───────────┐  │
+           │              │  │ YouTube  │ │ Instagram │  │
+           │              │  │ Adapter  │ │  Adapter  │  │
+           │              │  └────┬─────┘ └─────┬─────┘  │
+           │              └───────┼─────────────┼─────────┘
+           │                      └──────┬───────┘
+           │                    ┌────────▼────────┐
+           │                    │  PARSER LAYER   │
+           │                    │ Raw HTML → JSON │
+           │                    └────────┬────────┘
+           │                    ┌────────▼────────┐
+           │                    │  SCORING ENGINE  │
+           │                    │ Normalize → Score│
+           │                    │ → Confidence tag │
+           │                    └────────┬────────┘
+           │                             │
+           └──────────────┬──────────────┘
+                          │
+           ┌──────────────▼──────────────┐
+           │        SUPABASE (Postgres)    │
+           │  users · searches · profiles  │
+           │  posts · scores · invites     │
+           │  cache_entries                │
+           └─────────────────────────────-─┘
+
+3. Stack
+
+Layer
+Technology
+Role
+Frontend
+Next.js 14 + TypeScript
+App Router, SSR, API routes
+Styling
+Tailwind CSS
+Utility-first UI, responsive
+Auth
+Supabase Auth
+Email/password + OAuth for verified flow
+Database
+Supabase (Postgres)
+Primary store: all tables + RLS
+Cache
+Supabase (cache_entries table)
+24h result cache, avoids re-scraping
+Scraping
+Playwright
+Headless browser on external worker
+Scrape Host
+Railway / Render / Fly.io
+Playwright cannot run on Vercel (see §9)
+Frontend Host
+Vercel
+Next.js deployment, Edge middleware
+Package Manager
+pnpm
+Fast installs, monorepo-friendly
+
+4. Folder Structure
+
+Production-minded monorepo layout. All modules are independently testable.
+
+creatorscore/
+├── app/                          # Next.js App Router
+│   ├── (auth)/
+│   │   ├── login/page.tsx
+│   │   └── signup/page.tsx
+│   ├── dashboard/
+│   │   ├── page.tsx              # Brand dashboard
+│   │   └── [reportId]/page.tsx   # Score report view
+│   ├── search/page.tsx           # Handle input + trigger
+│   ├── invite/page.tsx           # Invite creator flow
+│   ├── verify/page.tsx           # Verified creator OAuth
+│   └── api/                      # Backend API routes
+│       ├── analyze/route.ts      # POST: submit handle
+│       ├── report/route.ts       # GET: fetch report
+│       ├── cache/route.ts        # GET: check cache
+│       ├── invite/route.ts       # POST: invite creator
+│       └── verify/route.ts       # POST/GET: OAuth verify
+│
+├── components/                   # Shared UI components
+│   ├── ScoreCard.tsx
+│   ├── ScoreBreakdown.tsx
+│   ├── LoadingStates.tsx
+│   ├── HandleInput.tsx
+│   └── ConfidenceBadge.tsx
+│
+├── lib/
+│   ├── scrapers/
+│   │   ├── index.ts              # Scraper factory/dispatcher
+│   │   ├── youtube.ts            # YouTube Playwright adapter
+│   │   ├── instagram.ts          # Instagram Playwright adapter
+│   │   └── types.ts              # Shared scraper interfaces
+│   │
+│   ├── parsers/
+│   │   ├── youtube.ts            # YouTube HTML → RawProfile
+│   │   └── instagram.ts          # Instagram HTML → RawProfile
+│   │
+│   ├── scoring/
+│   │   ├── engine.ts             # Orchestrates scoring
+│   │   ├── normalize.ts          # Platform-agnostic normalization
+│   │   ├── dimensions/
+│   │   │   ├── engagementAuthenticity.ts
+│   │   │   ├── audienceQuality.ts
+│   │   │   ├── growthHealth.ts
+│   │   │   └── contentConsistency.ts
+│   │   └── confidence.ts         # Assigns confidence tier
+│   │
+│   ├── cache/
+│   │   └── cacheManager.ts       # Read/write Supabase cache
+│   │
+│   ├── db/
+│   │   ├── supabase.ts           # Client factory
+│   │   └── queries.ts            # Typed Supabase queries
+│   │
+│   └── utils/
+│       ├── platformDetect.ts     # Detect YT vs IG from handle
+│       ├── handleNormalize.ts    # Strip @, lowercase, etc.
+│       └── rateLimiter.ts        # In-memory + DB rate limits
+│
+├── types/
+│   ├── scraper.ts
+│   ├── score.ts
+│   └── db.ts
+│
+├── supabase/
+│   ├── migrations/               # Versioned SQL migrations
+│   └── seed.sql
+│
+└── scraper-worker/               # Separate deployable (Railway)
+    ├── index.ts                  # Express server
+    ├── scraper/
+    │   ├── youtube.ts
+    │   └── instagram.ts
+    └── Dockerfile
+
+5. Database Schema
+
+All tables in Supabase (Postgres). Row-Level Security (RLS) enabled on all tables. UUIDs for all primary keys.
+
+5.1 users
+Column
+Type
+Notes
+id
+uuid PK
+Managed by Supabase Auth
+email
+text UNIQUE
+
+role
+text
+'brand' | 'creator'
+created_at
+timestamptz
+DEFAULT now()
+
+5.2 searches
+Column
+Type
+Notes
+id
+uuid PK
+
+user_id
+uuid FK → users.id
+Which brand ran the search
+handle
+text
+Raw input, lowercased
+platform
+text
+'youtube' | 'instagram'
+mode
+text
+'public' | 'verified'
+status
+text
+'pending' | 'complete' | 'failed'
+created_at
+timestamptz
+
+completed_at
+timestamptz
+Nullable
+
+5.3 profiles
+Column
+Type
+Notes
+id
+uuid PK
+
+handle
+text UNIQUE
+Normalized handle
+platform
+text
+'youtube' | 'instagram'
+display_name
+text
+
+follower_count
+int8
+
+avg_views
+int8
+Nullable
+avg_likes
+int8
+Nullable
+avg_comments
+int8
+Nullable
+post_frequency_days
+float4
+Avg days between posts
+account_age_days
+int4
+
+verified_account
+boolean
+Platform blue check
+is_verified_mode
+boolean
+Creator connected OAuth
+scraped_at
+timestamptz
+Last successful scrape time
+raw_data
+jsonb
+Full parser output
+
+5.4 posts
+Column
+Type
+Notes
+id
+uuid PK
+
+profile_id
+uuid FK → profiles.id
+
+platform_post_id
+text
+Native platform ID
+post_type
+text
+'video' | 'reel' | 'carousel' | 'image'
+views
+int8
+Nullable
+likes
+int8
+Nullable
+comments
+int8
+Nullable
+published_at
+timestamptz
+
+duration_seconds
+int4
+YouTube only, nullable
+
+5.5 scores
+Column
+Type
+Notes
+id
+uuid PK
+
+profile_id
+uuid FK → profiles.id
+
+search_id
+uuid FK → searches.id
+
+total_score
+int4
+0–1000
+engagement_authenticity
+int4
+Sub-score 0–250
+audience_quality
+int4
+Sub-score 0–250
+growth_health
+int4
+Sub-score 0–250
+content_consistency
+int4
+Sub-score 0–250
+confidence
+text
+'low' | 'medium' | 'high'
+mode
+text
+'public' | 'verified'
+created_at
+timestamptz
+
+
+5.6 invites
+Column
+Type
+Notes
+id
+uuid PK
+
+brand_user_id
+uuid FK → users.id
+Sender
+creator_handle
+text
+Target creator
+platform
+text
+
+invite_token
+text UNIQUE
+UUID token for link
+status
+text
+'pending' | 'accepted' | 'expired'
+sent_at
+timestamptz
+
+accepted_at
+timestamptz
+Nullable
+expires_at
+timestamptz
+DEFAULT now() + 7 days
+
+5.7 cache_entries
+Column
+Type
+Notes
+id
+uuid PK
+
+cache_key
+text UNIQUE
+'{platform}:{handle}'
+profile_id
+uuid FK → profiles.id
+
+score_id
+uuid FK → scores.id
+
+expires_at
+timestamptz
+Scraped_at + 24h
+created_at
+timestamptz
+
+
+5.8 Key Relationships
+users → searches (one brand, many searches)
+searches → scores (one search → one score result)
+profiles → posts (one profile → many posts)
+profiles → scores (one profile → many scored analyses over time)
+searches → cache_entries (cache lookup key is platform:handle)
+invites → profiles (optional link after invite accepted)
+
+6. API Routes
+
+6.1 POST /api/analyze
+Trigger: Brand submits a handle. Checks cache, fires scraper if miss, returns report or job ID.
+
+Request Body:
+{ "handle": "@mkbhd", "platform": "youtube" }
+
+Response — Cache Hit:
+{ "source": "cache", "report": { ...ScoreReport } }
+
+Response — Scrape Initiated:
+{ "source": "scraping", "jobId": "uuid", "estimatedSeconds": 30 }
+
+Response — Error:
+{ "error": "PRIVATE_PROFILE" | "INVALID_HANDLE" | "TIMEOUT" | "RATE_LIMITED" }
+
+6.2 GET /api/report?jobId={uuid}
+Poll for scrape completion. Returns partial or full report when ready.
+
+Response:
+{ "status": "pending" | "complete" | "failed", "report": ScoreReport | null }
+
+6.3 GET /api/cache?handle={handle}&platform={platform}
+Check if a valid cached result exists. Used by frontend before showing loading state.
+
+Response:
+{ "cached": true | false, "expiresAt": "ISO string" | null }
+
+6.4 POST /api/invite
+Brand invites a creator to connect their account for Verified Analysis.
+
+Request Body:
+{ "creatorHandle": "@handle", "platform": "instagram", "message": "optional" }
+
+Response:
+{ "inviteId": "uuid", "inviteUrl": "https://app.creatorscore.io/verify?token=..." }
+
+6.5 GET /api/verify?token={token}
+Creator lands on this URL from invite. Validates token, redirects to OAuth flow.
+
+Response — Valid Token:
+{ "valid": true, "platform": "instagram", "brandName": "Acme Co." }
+
+Response — Invalid/Expired:
+{ "valid": false, "reason": "expired" | "not_found" }
+
+6.6 POST /api/verify/callback
+OAuth callback after creator authorizes. Stores token, re-triggers analysis in verified mode.
+
+Request Body:
+{ "token": "invite_token", "oauthCode": "platform_auth_code" }
+
+Response:
+{ "success": true, "reportId": "uuid" }
+
+6.7 Auth Middleware (applied to all routes)
+	•	Validate Supabase session token from Authorization header
+	•	Inject user context into request handler
+	•	Return 401 if unauthenticated, 403 if wrong role
+
+7. Scraping System
+
+7.1 Architecture Principles
+	•	On-demand only — scraper fires only when user submits a handle
+	•	No scheduled jobs, no background crawlers in MVP
+	•	Playwright runs in a dedicated external worker (Railway/Render), NOT on Vercel
+	•	Each platform has its own modular adapter implementing a shared ScraperAdapter interface
+	•	Retry logic with exponential backoff (3 attempts max)
+	•	30s page timeout, 60s total scrape timeout
+
+7.2 Shared Scraper Interface
+// lib/scrapers/types.ts
+interface ScraperAdapter {
+  platform: 'youtube' | 'instagram';
+  scrape(handle: string): Promise<ScraperResult>;
+}
+
+interface ScraperResult {
+  success: boolean;
+  data?: RawProfileData;
+  error?: 'PRIVATE_PROFILE' | 'INVALID_HANDLE' | 'TIMEOUT' | 'PARSE_FAIL';
+  partial?: boolean;        // true if some data scraped but incomplete
+}
+
+7.3 YouTube Scraper Pipeline
+	•	Navigate to youtube.com/@{handle}
+	•	Extract: subscriber count, total videos, join date, description
+	•	Navigate to /videos tab — extract last 20 video cards
+	•	Per video: title, views, publish date, duration
+	•	Detect private/unavailable channel → return PRIVATE_PROFILE error
+	•	Pass raw HTML chunks to YouTube parser
+
+7.4 Instagram Scraper Pipeline
+	•	Navigate to instagram.com/{handle}
+	•	Extract: follower count, following count, post count, bio
+	•	Scroll feed — capture last 12 posts
+	•	Per post: like count (if visible), comment count, post type
+	•	Detect private account → return PRIVATE_PROFILE error
+	•	Pass raw data to Instagram parser
+
+7.5 Retry & Timeout Logic
+async function scrapeWithRetry(adapter, handle, maxRetries = 3) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const result = await withTimeout(adapter.scrape(handle), 60_000);
+      if (result.success || result.error === 'PRIVATE_PROFILE') return result;
+    } catch (e) {
+      if (attempt === maxRetries) return { success: false, error: 'TIMEOUT' };
+      await sleep(attempt * 2000); // exponential backoff
+    }
+  }
+}
+
+7.6 Graceful Failure Modes
+Failure
+Behavior
+Private profile
+Return error: PRIVATE_PROFILE. Show user-friendly message.
+Invalid handle
+Return error: INVALID_HANDLE. Prompt user to check input.
+Scrape timeout
+After 3 retries, mark search as failed. Show retry button.
+Parse failure
+Return partial: true with whatever data was extracted.
+Partial scrape
+Score what's available. Lower confidence. Flag missing dims.
+
+8. Scoring Engine
+
+8.1 Flow
+	•	Raw data from parser
+	•	Normalization — platform-agnostic scaling
+	•	Metric computation per dimension
+	•	Weighted scoring → total 0–1000
+	•	Confidence label assignment
+
+8.2 Dimensions & Weights
+Dimension
+Max Points
+Weight
+Key Signals
+Engagement Authenticity
+250
+25%
+Eng. rate vs. follower tier, comment-to-like ratio, like velocity patterns
+Audience Quality
+250
+25%
+Follower/following ratio, bot signal proxies, verified account flag
+Growth Health
+250
+25%
+Subscriber growth rate, post-view consistency, trending vs. declining
+Content Consistency
+250
+25%
+Post frequency, content type diversity, recency of activity
+
+8.3 Normalization
+All raw signals are normalized to 0–1 before scoring to enable platform-agnostic comparisons.
+// Logarithmic scale for follower counts (prevents mega-creator dominance)
+const normalizeFollowers = (count: number): number =>
+  Math.min(Math.log10(count + 1) / Math.log10(50_000_000), 1);
+
+// Engagement rate: benchmarked against platform averages per tier
+const tiers = { nano: 1000, micro: 10000, mid: 100000, macro: 1000000 };
+
+8.4 Confidence Labels
+Label
+Mode
+Data Coverage
+Meaning for Brand
+High
+Verified
+>= 90%
+Creator connected account. Rich API data. Trust the score.
+Medium
+Public
+>= 65%
+Scraped public profile. Good signals. Minor uncertainty.
+Low
+Public
+< 65%
+Partial scrape or sparse profile. Score directional only.
+
+8.5 Score Computation (Pseudocode)
+function computeScore(normalized: NormalizedProfile): ScoreResult {
+  const ea = engagementAuthenticity(normalized);   // 0–250
+  const aq = audienceQuality(normalized);          // 0–250
+  const gh = growthHealth(normalized);             // 0–250
+  const cc = contentConsistency(normalized);       // 0–250
+  const total = ea + aq + gh + cc;                 // 0–1000
+  const confidence = assignConfidence(normalized); // 'low'|'medium'|'high'
+  return { total, ea, aq, gh, cc, confidence };
+}
+
+9. Caching Strategy
+
+9.1 Logic
+async function getOrScrape(handle: string, platform: string) {
+  const key = `${platform}:${handle}`;
+  const cached = await cacheManager.get(key);
+
+  if (cached && cached.expires_at > new Date()) {
+    return { source: 'cache', ...cached };
+  }
+
+  const result = await scrapeWithRetry(adapter, handle);
+  if (result.success) {
+    await cacheManager.set(key, result, { ttlHours: 24 });
+  }
+  return { source: 'fresh', ...result };
+}
+
+9.2 Cache Rules
+	•	TTL: 24 hours from scrape time
+	•	Cache key: '{platform}:{normalizedHandle}'
+	•	Cache stored in Supabase cache_entries table
+	•	Expired entries skipped; fresh scrape initiated
+	•	Brands see a 'Refresh' button if cache is older than 12h (optional UX)
+	•	Verified mode results cache separately (different confidence tier)
+
+9.3 Cache Invalidation
+	•	Manual: brand clicks 'Refresh Report' (rate-limited to 1 per 6h per handle)
+	•	Automatic: expired entries purged by Supabase scheduled function (daily)
+	•	Verified: OAuth data never cached — always real-time from platform API
+
+10. Loading & UX Architecture
+
+10.1 Analysis States
+State
+Trigger
+UX
+Idle
+Initial load
+Search input visible, handle field focused
+Validating
+Handle submitted
+Instant: platform detection, format check
+Cache Hit
+Valid cache found
+Instant result, show 'cached' badge with date
+Scraping
+Cache miss
+Animated progress bar, estimated time 15–45s
+Partial
+Partial scrape success
+Show available score with 'Limited data' warning
+Complete
+Scrape + score done
+Full score card + breakdown dashboard
+Private Profile
+Scraper detects private
+Friendly message + 'Invite creator' CTA
+Invalid Handle
+Bad handle format
+Inline validation error, suggest corrections
+Timeout / Failed
+Scrape fails 3x
+Error card + Retry button
+
+10.2 Scrape Progress UX
+The 15–45 second scrape window is a premium experience opportunity. Use progressive disclosure:
+	•	0–3s: 'Finding creator profile...'
+	•	3–10s: 'Analyzing content library...'
+	•	10–25s: 'Computing engagement signals...'
+	•	25–40s: 'Calculating Creator Score...'
+	•	40s+: 'This one's taking a moment — almost there...'
+
+10.3 Dashboard Layout
+	•	Score ring (0–1000) — large, center-top
+	•	Confidence badge (High / Medium / Low)
+	•	Four dimension bars with labels and sub-scores
+	•	Platform + handle + scrape date metadata
+	•	'Invite to Verify' CTA if in Public mode
+	•	Share / Export report button (Post-MVP)
+
+11. Deployment Architecture
+
+11.1 Vercel — Frontend + API Routes
+	•	Deploy Next.js app to Vercel (Hobby tier = free for MVP)
+	•	API routes handle auth, cache checks, score reads, invite logic
+	•	API routes DO NOT run Playwright — they delegate to scraper worker
+	•	Environment variables: SUPABASE_URL, SUPABASE_ANON_KEY, SCRAPER_WORKER_URL, SCRAPER_SECRET
+
+11.2 Playwright Limitation on Vercel
+Vercel serverless functions cannot run Playwright/Chromium due to binary size limits (~50MB max) and execution constraints. This is the single biggest infrastructure constraint for MVP.
+
+11.3 Scraper Worker — Railway (Recommended)
+	•	Deploy scraper-worker/ as a standalone Node.js/Express service on Railway
+	•	Railway free tier: $5 credit/month — sufficient for MVP traffic
+	•	Playwright + Chromium runs natively in Railway's container environment
+	•	Expose a single POST /scrape endpoint
+	•	Secure with a shared secret (SCRAPER_SECRET env var)
+	•	Vercel API route calls Railway worker; Railway returns scraped JSON
+
+Service
+Host
+Cost (MVP)
+Notes
+Next.js App
+Vercel
+Free (Hobby)
+Frontend + lightweight API routes
+Supabase DB
+Supabase
+Free tier
+500MB, 50k auth users, 2GB bandwidth
+Playwright Worker
+Railway
+~$0–5/mo
+Only runs during scrapes. Idle = minimal cost.
+Domain
+Namecheap / CF
+~$12/yr
+Point to Vercel via CNAME
+
+11.4 Environment Variables
+# Vercel
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=     # Server-only
+SCRAPER_WORKER_URL=            # Railway URL
+SCRAPER_SECRET=                # Shared secret
+
+# Railway (Scraper Worker)
+SCRAPER_SECRET=                # Must match Vercel
+NODE_ENV=production
+
+12. Security & Abuse Prevention
+
+12.1 Rate Limiting
+	•	Per-user: max 10 searches per hour (tracked in searches table)
+	•	Per-IP: max 20 requests per hour for unauthenticated endpoints
+	•	Handle refresh: max 1 refresh per 6 hours per handle
+	•	Invite endpoint: max 5 invites per day per brand user
+
+12.2 Auth Considerations
+	•	Supabase RLS ensures users can only read their own searches and scores
+	•	Service role key used only in server-side API routes (never exposed to client)
+	•	Invite tokens are UUID v4 — unguessable, 7-day expiry
+	•	OAuth tokens for verified creators stored encrypted (Supabase Vault or encrypted column)
+
+12.3 Scraper Protection
+	•	Scraper worker requires SCRAPER_SECRET header — rejects unauthorized calls
+	•	Scraper uses randomized User-Agent rotation
+	•	Random delays between page actions (500ms–2000ms) to avoid bot detection
+	•	Do not store or cache cookies across scrape sessions
+	•	If platform blocks IP, Railway allows container restart with new IP (workaround)
+
+12.4 Input Validation
+	•	Handle sanitized: strip @, spaces, special chars, max 50 chars
+	•	Platform detection must succeed before scrape is triggered
+	•	All API inputs validated with Zod schemas
+
+13. Risks & Mitigations
+
+Risk
+Severity
+Mitigation
+Instagram blocks Playwright scraping
+High
+Use stealth Playwright plugins (playwright-extra + puppeteer-extra-plugin-stealth). Rotate User-Agents. Implement exponential backoff.
+YouTube changes page structure
+Medium
+Modular parser means only youtube.ts needs updating. Add parser version to schema.
+Vercel timeout (10s default)
+High
+Scrape runs on Railway. Vercel route only delegates + polls. Use webhooks or polling pattern.
+Railway cold starts slow scrape
+Medium
+Keep Railway worker warm with a 5-min ping. Or use always-on $5/mo plan.
+Supabase free tier limits
+Low
+MVP traffic is low. Upgrade to Pro ($25/mo) when needed.
+Score gaming (fake engagement)
+Medium
+Multi-signal approach makes gaming harder. Confidence tiers communicate uncertainty.
+Legal risk from scraping
+Medium
+Scrape only public data. No login bypass. Add ToS note about usage.
+
+14. Build Plan
+
+Phased implementation order optimized for MVP speed and early testing. Each phase is shippable.
+
+Phase 1 — Foundation (Days 1–4)
+	•	Initialize Next.js 14 + TypeScript + Tailwind project
+	•	Set up Supabase project, run migrations for all tables
+	•	Implement Supabase Auth (email/password)
+	•	Build landing page + handle search input
+	•	Implement platform detection + handle normalization utils
+	•	Set up Railway scraper worker project with Express + Playwright
+
+Phase 2 — Scraping Core (Days 5–9)
+	•	Build YouTube scraper adapter (lib/scrapers/youtube.ts)
+	•	Build YouTube parser (lib/parsers/youtube.ts)
+	•	Build Instagram scraper adapter (lib/scrapers/instagram.ts)
+	•	Build Instagram parser (lib/parsers/instagram.ts)
+	•	Implement retry logic, timeout handling, private profile detection
+	•	Test scrapers in isolation with sample handles
+
+Phase 3 — Scoring Engine (Days 10–13)
+	•	Build normalization module
+	•	Build 4 dimension scoring modules
+	•	Build confidence assignment logic
+	•	Wire scoring engine end-to-end with test data
+	•	Write unit tests for score computation edge cases
+
+Phase 4 — API + Cache Layer (Days 14–16)
+	•	Build /api/analyze — orchestrate cache check → scrape → score → store
+	•	Build /api/report — polling endpoint
+	•	Build cache manager (read/write cache_entries)
+	•	Connect Vercel API routes to Railway scraper worker
+	•	Add Zod validation + rate limiting middleware
+
+Phase 5 — Dashboard UI (Days 17–20)
+	•	Build score card component (0–1000 ring)
+	•	Build score breakdown bars (4 dimensions)
+	•	Build loading states + progress animation
+	•	Build error states (private, invalid, timeout)
+	•	Build confidence badge component
+	•	Wire dashboard to /api/report polling
+
+Phase 6 — Invite & Verify Flow (Days 21–24)
+	•	Build /api/invite endpoint + invite token generation
+	•	Build invite UI for brands (handle input + send)
+	•	Build /verify page for creators (token validation)
+	•	Implement OAuth flow stub for YouTube/Instagram (can be mocked for MVP)
+	•	Build /api/verify/callback handler
+
+Phase 7 — QA & Launch Prep (Days 25–28)
+	•	End-to-end testing: search → scrape → score → dashboard
+	•	Test private profile, invalid handle, timeout paths
+	•	Add basic analytics (Supabase searches table query)
+	•	Set up Vercel production environment variables
+	•	Deploy scraper worker to Railway production
+	•	Soft launch with 10 beta brand users
+
+Total MVP Timeline
+~4 weeks (1 full-stack dev, AI-assisted)
+AI Coding Tools
+Gravity, Cursor, or Copilot recommended for boilerplate generation
+Testing Priority
+Scraper reliability > Scoring accuracy > UI polish

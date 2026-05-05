@@ -1,0 +1,1239 @@
+
+CREATORSCORE
+UX Flow  ·  Wireframes  ·  UI/UX System
+
+Creator Intelligence Platform for Brands
+MVP Edition  ·  Version 1.0  ·  Confidential
+
+
+Table of Contents
+01  Design Vision & North Star
+02  UX Principles
+03  Information Architecture
+04  User Flows
+05  Page-by-Page Wireframes
+06  Design System
+07  Interaction & Animation System
+08  Responsive Behavior
+09  Accessibility Notes
+10  MVP UX Risks & Mitigations
+
+01  Design Vision & North Star
+1.1  The Design Mandate
+CreatorScore must feel like a premium financial intelligence terminal — not a social media analytics tool. The visual grammar draws from Bloomberg Terminal meets Stripe Dashboard meets a luxury credit bureau. Every pixel must communicate trust, precision, and authority.
+
+★  Design North Star
+A premium, futuristic operating system for creator intelligence. Analytical. Structured. Credible. The kind of software a CFO would trust and a founder would find compelling.
+
+1.2  Positioning Pillars
+Pillar
+Expression in UI
+Creator Credit Bureau
+Score-first hierarchy, credit band language, confidence levels
+Intelligence Operating System
+OS-like modularity, structured panels, data density with purpose
+Trust-First Decision Engine
+Transparent methodology, explainable scores, no black boxes
+Premium SaaS
+Generous whitespace, refined typography, restrained color use
+
+1.3  Emotional Design Goals
+Users should feel the following emotions in sequence when using CreatorScore:
+
+TRUST
+POWER
+CLARITY
+CONFIDENCE
+
+Trust and power are the highest priority emotions. Every design decision must be evaluated against this hierarchy.
+
+1.4  Anti-Pattern Guardrails
+The following aesthetics are explicitly prohibited:
+Avoid
+Reason
+Cyberpunk / neon
+Erodes trust; feels gaming, not enterprise
+Heavy glassmorphism
+Visual noise; undermines data clarity
+Crypto / web3 aesthetics
+Wrong market associations
+Childish gradients
+Conflicts with premium positioning
+Dashboard clutter
+Obscures the score narrative
+Oversaturated colors
+Reduces perceived credibility
+Excessive animation
+Distracts from data; feels gimmicky
+
+02  UX Principles
+2.1  Core Principles
+
+Principle 1 — Score First, Detail Second
+The Creator Credit Score is the product. Every screen should surface the score prominently before any supporting data. Users should understand the verdict before they see the evidence.
+
+Principle 2 — Explainability as Feature
+Every number on screen must be traceable to a real data source. Hoverable tooltips, dimension breakdowns, and methodology callouts are not nice-to-haves — they are core product features. The score is only trustworthy if users understand why it is what it is.
+
+Principle 3 — Progressive Disclosure
+Default to minimal summary. Advanced analytics, raw data, and methodology details should be accessible but not immediately visible. Users who need depth can find it; users who need a quick answer are not buried by it.
+
+Principle 4 — Platform Transparency
+YouTube and Instagram are treated as distinct data sources with distinct confidence levels. The UI must never conflate them or present a combined score as if it is derived from a single unified dataset.
+
+Principle 5 — Graceful Degradation
+When data is incomplete (scrape failure, private profile, partial data), the UI should communicate limitation clearly without breaking the experience. Every failure state is a UX opportunity to build trust.
+
+Principle 6 — Premium Restraint
+Add nothing that does not serve the user's decision. Resist decorative complexity. The most premium interfaces are defined by what they leave out.
+
+2.2  UX Hierarchy of Needs
+Priority
+Requirement
+P0 — Functional
+Score renders accurately, search works, loading is informative
+P0 — Trustworthy
+Data sources labeled, confidence shown, methodology accessible
+P1 — Efficient
+Handle input to score in minimal steps, no wizard friction
+P1 — Recoverable
+All error states have clear next actions
+P2 — Delightful
+Score reveal animation, smooth transitions, premium feel
+
+03  Information Architecture
+3.1  Site Map — MVP
+
+CREATORSCORE — MVP SITE MAP
+
+/ — Landing Page (Public)
+Hero + Search Input + Product Explanation + Pricing + CTA
+
+/login — Sign In
+/signup — Register
+
+/search — Search Input Page (Authenticated)
+Handle Input + Platform Selection + Recent Searches
+
+/analysis/[handle] — Loading / Analysis Progress
+6-Step Pipeline Progress + Contextual Messaging
+
+/score/[handle] — Dashboard Results (Primary)
+Score Panel + 4 Dimensions + Risk Insights + CTA
+
+/score/[handle]/private — Private Profile State
+/score/[handle]/error — Error / Failure State
+
+/invite/[handle] — Invite Creator Modal
+/verified/[handle] — Verified Flow Screen
+
+/pricing — Pricing Page
+Free / Pro / Agency Tiers + Feature Comparison
+
+3.2  Navigation Structure
+Context
+Navigation Elements
+Public (unauthenticated)
+Logo · Features · Pricing · Sign In · Get Started
+Authenticated — top nav
+Logo · Search · History · Upgrade badge · Account menu
+Score dashboard
+Back to search · Share report · Export · Invite Creator
+Mobile
+Hamburger menu for all authenticated navigation
+
+3.3  Content Hierarchy per Dashboard
+Each score report follows this information hierarchy (top to bottom):
+
+	•	1. Creator Identity Card — handle, platform, avatar, verification status
+	•	2. Creator Credit Score — large numeric + radial visualization + band + confidence
+	•	3. Platform Coverage — which platforms scored and at what confidence
+	•	4. Four Dimension Cards — Engagement Authenticity · Audience Quality · Growth Health · Content Consistency
+	•	5. Risk Insights Panel — top 2–3 risk signals with explainer text
+	•	6. Methodology Disclosure — collapsed by default; expandable
+	•	7. Primary CTA — Invite Creator / Upgrade for Verified / Share Report
+
+04  User Flows
+4.1  Flow A — Public Analysis (Primary Flow)
+The core product flow. Brand enters a creator handle and receives a scored report.
+
+STEP 1  Entry Point
+User arrives at Landing Page or authenticated Search page
+STEP 2  Handle Input
+User types or pastes handle, URL, or @username in the search input. Platform auto-detected from URL structure. Manual platform toggle shown if ambiguous.
+STEP 3  Validation
+Input validated client-side. Invalid format shows inline error. Valid input enables the Analyze button.
+STEP 4  Analysis Initiated
+User clicks Analyze. Route transitions to /analysis/[handle] with analysis pipeline loading screen.
+STEP 5  Pipeline Progress
+6-step analysis pipeline displays with live progress. Each step activates sequentially. Estimated time shown. Background: scrape initiated server-side.
+STEP 6  Cache Check
+If same handle analyzed within 24h, cached result returned in <2s. Loading screen abbreviated.
+STEP 7  Score Generated
+On completion, route transitions to /score/[handle]. Score reveal animation plays. Full dashboard renders.
+STEP 8  Report Consumption
+User reads score, explores dimensions, expands risk insights. Can invite creator or share report.
+
+4.2  Flow B — Private Profile Handling
+When a creator's Instagram is private or YouTube channel is inaccessible, the system routes to a specialized state.
+
+STEP 1  Handle Submitted
+Brand enters handle and initiates analysis.
+STEP 2  Privacy Detected
+Scraper detects private account flag or empty public data. Score cannot be generated.
+STEP 3  Partial Metadata Shown
+Dashboard renders Private Profile State showing: handle, platform, follower count if visible, private status badge, reason why score unavailable.
+STEP 4  Invite CTA
+Primary CTA: 'Invite Creator to Connect'. Secondary: 'Search Another Creator'.
+STEP 5  Invite Modal
+Brand enters creator's email or copies invite link. Optional: personal note. Invite queued.
+
+4.3  Flow C — Verified Creator Flow
+Creator accepts brand's invite and connects their account for higher-confidence verified scoring.
+
+STEP 1  Invite Sent
+Brand sends invite from Private Profile State or Dashboard CTA.
+STEP 2  Creator Receives Email
+Creator receives branded invite email with secure link.
+STEP 3  Creator Auth Page
+Creator clicks link, lands on Verified Flow screen. Sees what data will be shared. Authorizes platform OAuth.
+STEP 4  Verified Analysis
+System runs verified analysis using OAuth API data. Higher confidence score generated.
+STEP 5  Brand Notified
+Brand receives notification. Dashboard upgrades to Verified badge + enhanced metrics.
+
+4.4  Flow D — Scrape Failure / Graceful Fallback
+When scraping fails due to timeout, bot detection, or unexpected DOM changes.
+
+STEP 1  Analysis Initiated
+Handle submitted, pipeline begins.
+STEP 2  Failure Detected
+Scrape times out (45s limit) or returns insufficient data. Error classification: timeout / rate-limited / invalid handle / platform error.
+STEP 3  Graceful Error State
+Pipeline stops. Error page renders with: human-readable reason, what was attempted, retry option, alternative actions.
+STEP 4  Recovery Options
+Try Again · Try Verified Mode · Search Another Creator. No raw technical errors shown.
+
+05  Page-by-Page Wireframes
+Page 1 — Landing Page
+Purpose
+Convert visitors into users. Surface the product's value immediately. Allow search without requiring signup.
+UX Goals
+Communicate premium positioning, demonstrate product, drive search/signup.
+Priority
+P0 — Primary acquisition surface
+
+Layout Wireframe
+TOP NAV
+Logo left · Features · Pricing · Sign In · [Get Started — gold CTA] right
+
+HERO SECTION
+Headline: 'The Creator Credit Score for Brands' | Subheadline: 'Enter any public YouTube or Instagram handle. Get a trust score in under 60 seconds.' | Small trust signal: '2,400+ creators scored'
+
+HERO SEARCH INPUT
+[ Platform toggle: YouTube | Instagram ] | [ @handle or channel URL input field ] [ Analyze — CTA button ]  | Example: 'Try: @mkbhd or youtube.com/@mkbhd'
+
+HOW IT WORKS
+TRUST SIGNALS
+SAMPLE SCORE PREVIEW
+
+HOW IT WORKS — 3 STEPS
+Step 1: Enter any handle  →  Step 2: We analyze the data  →  Step 3: Get your Creator Credit Score
+
+Engagement
+Authenticity
+Audience
+Quality
+Growth
+Health
+Content
+Consistency
+
+TRUST SIGNALS
+Logos: Forbes · TechCrunch placeholder | 'Scores are transparent, explainable, and methodology-backed' | Sample score card: Creator name / Score 742 / Good / Medium Confidence
+
+PRICING PREVIEW
+Free / Pro / Agency — condensed. Full pricing on /pricing
+
+FINAL CTA SECTION
+'Start evaluating creators for free' + Email signup + 'No credit card required'
+
+FOOTER
+Logo · Links: Features · Pricing · About · Privacy · Terms | © CreatorScore 2025
+
+Key Components
+	•	Hero search input: same component as /search page — functional on landing
+	•	Platform toggle: pill switcher — YouTube / Instagram / Auto-detect
+	•	Score preview card: static sample showing score 742, Good band, 4 dimension bars
+	•	Trust badge strip: 2–3 social proof elements
+
+Mobile Considerations
+	•	Hero section stacks vertically; headline font reduces to 32px
+	•	Search input full-width with platform toggle above it
+	•	How it works becomes vertical stepper
+	•	Pricing preview collapses to single featured tier with 'See all plans' link
+
+Page 2 — Authentication (Sign In / Sign Up)
+Purpose
+Authenticate users with minimum friction. Preserve search intent from landing page.
+UX Goals
+Fast auth, clear value reminder, preserve pre-auth context.
+
+Layout Wireframe
+LEFT PANEL — Brand Panel
+RIGHT PANEL — Auth Form
+
+LEFT PANEL (desktop only)
+CreatorScore logo in white | 'The credit bureau for the creator economy' | Sample score card displayed | Trust tagline
+
+RIGHT PANEL — Sign In Form
+Heading: 'Sign in to CreatorScore' | [Google OAuth button — primary] | [Divider: or] | [Email input] | [Password input] | [Sign In button] | 'Don't have an account? Sign up' link
+
+RIGHT PANEL — Sign Up Form
+Heading: 'Create your account' | [Google OAuth button] | [Divider] | [Email] | [Password] | [Company name — optional] | [Create Account] | 'Already have an account?' | Terms & Privacy note
+
+Interaction Behaviors
+	•	If user tried to search while unauthenticated: post-auth redirect back to search with handle pre-filled
+	•	Google OAuth as primary action — visually dominant button
+	•	Form validation: inline, on blur
+	•	Error states: red border + message below field, never modal
+
+Page 3 — Search / Analysis Input
+Purpose
+Collect creator handle and initiate analysis. Primary tool interface.
+UX Goals
+Zero friction input. Fast to next state. Surface recent history.
+
+Layout Wireframe
+TOP NAV — AUTHENTICATED
+Logo | Search [active] | History | [Upgrade badge if free tier] | Account avatar
+
+PAGE HEADER
+Heading: 'Analyze a Creator' | Subtext: 'Enter any public YouTube or Instagram handle to generate a Creator Credit Score'
+
+SEARCH INPUT PANEL — CARD
+[ Platform toggle: YouTube | Instagram | Auto ] | [ Large input: '@handle, channel URL, or username' ] | [ Analyze CTA — prominent ]
+
+INPUT VALIDATION STATES
+Default / Focused / Valid (green check) / Invalid (red, inline error) / Loading (spinner in button)
+
+RECENT SEARCHES (if any)
+POPULAR SEARCHES (trending, editorial)
+
+RECENT SEARCH ITEMS
+Row per search: Avatar | Handle | Platform badge | Score chip (if scored) | Score band | Date | Quick re-analyze link
+
+Interaction Behaviors
+	•	Platform auto-detected from pasted URL. Manual toggle overrides.
+	•	Input supports: @handle, handle, full URL, channel ID
+	•	@-prefix auto-stripped on submit
+	•	Recent searches clickable — re-initiates analysis or goes to cached score
+	•	Analyze button disabled until valid input detected
+
+Page 4 — Loading / Analysis Progress
+Purpose
+Communicate that valuable technical work is happening. Build anticipation for score reveal.
+UX Goals
+Make 15–45 seconds feel intentional, not tedious. Signal technical credibility.
+
+Layout Wireframe
+TOP NAV — MINIMAL
+Logo only | Cancel analysis link (right)
+
+CREATOR IDENTITY (top)
+Resolving: @[handle] on [Platform badge] | 'Generating Creator Credit Score...'
+
+ANALYSIS PIPELINE — PRIMARY ELEMENT
+Vertical step list: each step with icon, label, status (pending/active/complete)
+  ① Detecting Platform
+  ② Fetching Profile
+  ③ Extracting Content Data
+  ④ Analyzing Engagement
+  ⑤ Computing Score
+  ⑥ Building Report
+
+PROGRESS INDICATOR
+Thin horizontal progress bar under pipeline steps | Elapsed time: 'Analysis in progress — typically 15–45 seconds'
+
+CONTEXTUAL MESSAGING (rotating)
+Rotating cards: 'Analyzing 20 recent videos...' | 'Checking comment-to-like ratios...' | 'Computing engagement authenticity score...'
+
+Step States
+State
+Visual Treatment
+Pending
+Step icon: hollow circle. Label: muted gray. Line: dashed.
+Active
+Step icon: spinning ring (gold). Label: navy bold. Line: solid gold animating upward.
+Complete
+Step icon: filled checkmark (navy). Label: navy. Line: solid navy.
+Failed
+Step icon: X (red). Label: red. Message below step.
+
+Mobile Considerations
+	•	Pipeline steps display as a vertical card stack, full-width
+	•	Contextual message card below pipeline
+	•	No horizontal layout; single-column with generous padding
+
+Page 5 — Dashboard Results (Primary)
+Purpose
+Present the Creator Credit Score and full analytical breakdown.
+UX Goals
+Score comprehension in <5 seconds. Dimension exploration available. Trust signaled throughout.
+
+Layout Wireframe
+TOP NAV — AUTHENTICATED
+Logo | Back to Search | Share Report | Export PDF (Pro) | Account
+
+CREATOR IDENTITY CARD
+[ Profile avatar placeholder ] | @[handle] | Platform badge (YouTube / Instagram) | Verification badge if verified | Profile category | Last analyzed: [timestamp]
+
+SCORE PANEL — LEFT
+SCORE META — RIGHT
+
+SCORE PANEL
+● Large radial/arc visualization (not full circle — open arc style, 180°) | 842  [large number, center] | 'EXCELLENT' [band label, gold] | '▲ High Confidence' [confidence badge]
+
+SCORE META PANEL
+Score band: 842 / 1000 | Band: Excellent (800–1000) | Confidence: High | Data Mode: Public / Verified | Platforms scored: YouTube ✓ Instagram ✓ | Score version: v1.0 | Analyzed: [date]
+
+Engagement
+Authenticity
+187/250
+Audience
+Quality
+201/250
+Growth
+Health
+228/250
+Content
+Consistency
+226/250
+
+DIMENSION CARDS — EXPANDABLE ROW (×4)
+Each dimension card: Score / 250 | Progress bar | Band label | Top signal (1 sentence) | 'Expand →' to see sub-metrics
+
+RISK INSIGHTS PANEL
+Section header: 'Key Risk Signals' | 2–3 risk cards: risk level badge (Low/Medium/High) | Signal title | 1-sentence explanation | Hover: tooltip with methodology reference
+
+PLATFORM DATA TOGGLE (if dual-platform)
+[ YouTube ] [ Instagram ] — toggle to see platform-specific sub-scores
+
+METHODOLOGY DISCLOSURE — COLLAPSED
+[ ▸ How is this score calculated? ] — accordion. Expands to 4-dimension methodology summary with links.
+
+PRIMARY CTA PANEL
+If public: 'Invite Creator for Verified Analysis' (gold CTA) + 'Share Report' | If verified: 'Report verified — download or share'
+
+Dimension Card — Expanded State
+EXPANDED DIMENSION CARD — Example: Engagement Authenticity
+Overall: 187/250 · Excellent
+  A1. Engagement Rate: 92/100 — Micro tier, 4.2% avg (benchmark: >3%) — PASS
+  A2. Comment-to-Like Ratio: 71/100 — Ratio: 0.08 (healthy range: 0.02–0.15) — PASS
+  A3. Comment Sentiment: 80/100 — 88% authentic signal
+  A4. Spike Detection: 44/100 — RISK: 2 anomalous engagement spikes detected in last 20 posts
+  [Raw data footnote: Based on last 20 videos / 12 posts]
+
+Score Band Reference
+Band
+Score Range
+Color Signal
+Label
+Excellent
+800 – 1000
+Deep Navy / Gold
+✦ Excellent
+Good
+650 – 799
+Navy / Blue
+✦ Good
+Fair
+500 – 649
+Slate / Neutral
+✦ Fair
+Poor
+300 – 499
+Graphite / Warning
+✦ Poor
+Very Poor
+0 – 299
+Graphite / Danger
+✦ Very Poor
+
+Page 6 — Private Profile State
+Purpose
+Handle the case where a creator's profile is private or data-insufficient.
+UX Goals
+Communicate clearly without feeling like failure. Convert to invite action.
+
+Layout Wireframe
+CREATOR IDENTITY CARD
+[ Avatar placeholder — dimmed ] | @[handle] | Platform badge | 🔒 Private Account badge
+
+UNAVAILABLE SCORE PANEL
+Lock icon (large, centered) | 'Score Unavailable' heading | 'This creator's account is set to private. Public data is insufficient to generate a Creator Credit Score.' | Confidence: N/A | Data Mode: Public — Limited
+
+PARTIAL METADATA (what IS available)
+What we know: Handle / Platform / Follower count (if visible) / Account age estimate / Verification status. Each item with source label.
+
+INVITE CTA — PRIMARY
+[ 🔗 Invite Creator to Connect ] — Gold primary CTA
+'Share a secure invite link. When they connect their account, you'll receive a full Verified Score report.'
+
+SECONDARY ACTIONS
+[ ← Search Another Creator ] | [ Save to Watchlist (Pro) ]
+
+Messaging Guidance
+	•	Never say 'Error' — say 'Score Unavailable'
+	•	Never say 'We couldn't scrape this' — say 'Public data insufficient for full scoring'
+	•	Always show what IS available before explaining what is not
+
+Page 7 — Error & Failure States
+
+Error Type Matrix
+Error Type
+Cause
+UI Treatment
+Primary Recovery
+Invalid Handle
+Format unrecognizable, handle not found on platform
+Inline input error. Red border. Short explanation.
+Edit handle
+Scrape Timeout
+Analysis exceeded 45s limit (rate limiting, bot detection)
+Error page: 'Analysis timed out'. Retry + Verified mode CTA.
+Retry / Invite Creator
+Platform Unavailable
+YouTube API down, platform blocking
+Error page with platform status note. Try again later.
+Retry in 30 min
+Partial Data
+Handle found, insufficient data for score (<3 posts)
+Partial state card. Score marked Low Confidence or N/A.
+Invite for Verified
+Network Error
+Client offline or server error
+Toast notification. Action: retry or refresh.
+Retry
+Auth Expired
+Session timed out
+Redirect to sign in with return URL preserved.
+Re-authenticate
+
+Layout Wireframe — Scrape Timeout
+NAV — MINIMAL
+Logo | Back to Search
+
+ERROR ICON + HEADING
+⚠  'Analysis Could Not Complete'
+
+EXPLANATION CARD
+Human-readable reason (no technical jargon) | What was attempted | Why it may have failed | 'This is not a reflection of the creator's quality.'
+
+[ Try Again ]
+[ Invite for Verified ]
+[ Search Another ]
+
+Error Copy Principles
+	•	Never expose stack traces, HTTP codes, or scraper errors to users
+	•	Always explain what action the user can take
+	•	Frame failures as platform limitations, not product failures
+	•	Preserve search context — allow easy retry without re-entering handle
+
+Page 8 — Invite Creator Modal
+Purpose
+Enable brands to invite creators to connect their account for verified scoring.
+UX Goals
+Low-friction send. Clear value prop for creator. Trust in data usage.
+
+Layout Wireframe
+MODAL OVERLAY — 560px max-width centered
+
+MODAL HEADER
+Modal title: 'Invite @[handle] for Verified Analysis' | × close
+
+VALUE PROP BLOCK
+Icon: shield ✦ | 'Verified Analysis provides: Higher-confidence score · Audience demographic data · Real-time growth metrics · Verified badge on report'
+
+INVITE METHOD TOGGLE
+[ Send by Email ]  |  [ Copy Link ]
+
+EMAIL FORM
+[Creator's email address input] | [Personal note — optional, 140 char] | [ Send Invite — gold CTA ]
+
+COPY LINK STATE
+Unique invite URL displayed | [ Copy Link button ] — copies to clipboard | Link expires: 7 days | 'The creator will see what data they're sharing before authorizing.'
+
+PRIVACY ASSURANCE
+🔒 'The creator controls what is shared. We only use authorized platform data. CreatorScore never stores OAuth tokens.'
+
+Post-Send State
+INVITE SENT CONFIRMATION
+✓ 'Invite sent to [email]' | 'We'll notify you when [handle] completes verification.' | [ Invite Another Creator ] | [ Back to Score ]
+
+Page 9 — Verified Flow Screen
+Purpose
+Creator-facing screen to authorize data sharing. Builds trust on both sides.
+UX Goals
+Clear consent, minimal friction, trust-first.
+
+Layout Wireframe
+VERIFIED PAGE — CREATOR VIEW
+Minimal, uncluttered. No authenticated nav. Focused task.
+
+HEADER
+CreatorScore logo | 'Creator Verification Portal'
+
+CONTEXT CARD
+Invited by: [Brand name / email] | 'They'd like to request a Verified Creator Score for your account.' | CreatorScore description: 1–2 sentences on what it is.
+
+DATA TRANSPARENCY PANEL
+'By connecting, you authorize CreatorScore to access:' | List: Channel statistics · Post performance metrics · Follower counts | NOT accessed: Private messages · Login credentials · Posting capability
+
+PLATFORM OAUTH BUTTONS
+[ Connect YouTube ] — large button | [ Connect Instagram ] — large button | 'Connect one or both platforms'
+
+LEGAL / PRIVACY NOTE
+Privacy Policy link | 'You can revoke access at any time from your platform settings.' | 'Your data is used only for scoring. Never sold.'
+
+POST-AUTH SUCCESS
+✓ 'Your account is verified!' | 'The brand will be notified. Your Verified Score report will be available within 2 minutes.' | Creator can optionally view their own score.
+
+Page 10 — Pricing Page
+Purpose
+Convert free users to paid. Communicate tier value clearly.
+UX Goals
+Value clarity, no dark patterns, obvious upgrade path.
+
+Layout Wireframe
+TOP NAV — PUBLIC/AUTH
+Standard nav
+
+PRICING HERO
+'Transparent pricing for creator intelligence' | Billing toggle: [ Monthly ] [ Annual — save 20% ]
+
+FREE TIER
+PRO TIER  ★ RECOMMENDED
+AGENCY TIER
+
+Pricing Tier Details
+Feature
+Free
+Pro
+Agency
+Price
+$0 / month
+$49 / month
+$149 / month
+Searches / month
+5 searches
+100 searches
+Unlimited
+Score dimensions
+Summary only
+Full 4-dimension
+Full 4-dimension
+Platform coverage
+1 platform
+Both platforms
+Both platforms
+Risk insights
+Top signal only
+All signals
+All signals
+Invite creator
+—
+✓
+✓
+PDF export
+—
+✓
+✓
+Search history
+Last 5
+Unlimited
+Unlimited
+Team seats
+—
+—
+Up to 10
+API access (beta)
+—
+—
+✓
+
+TRUST FOOTER
+'No contracts. Cancel anytime. All scores include full methodology transparency.'
+FAQ ACCORDION — COLLAPSED
+How is the score calculated? · Is my search history private? · What happens when I run out of searches? · Can creators see who scored them?
+
+06  Design System
+6.1  Color System
+
+Light Mode Palette (Default)
+Token
+Value
+Usage
+--color-bg-primary
+#FAF8F4
+Page backgrounds, main canvas
+--color-bg-card
+#FFFFFF
+Card surfaces, modal backgrounds
+--color-bg-subtle
+#F0EDE8
+Alternate rows, subtle panels
+--color-bg-navy
+#1A2744
+Header, nav, hero sections
+--color-bg-navy-soft
+#EBF0F8
+Navy-tinted info panels
+--color-text-primary
+#1C1C1E
+Headlines, primary text
+--color-text-body
+#3A3A3C
+Body copy
+--color-text-muted
+#6B7280
+Labels, metadata, helper text
+--color-text-on-navy
+#FFFFFF
+Text on dark navy backgrounds
+--color-accent-gold
+#B8924A
+Score reveals, CTAs, highlights
+--color-accent-gold-light
+#FDF5E6
+Gold-tinted panel fills
+--color-accent-blue
+#2B5CE6
+Trust accents, links, info badges
+--color-accent-blue-soft
+#EEF2FF
+Blue-tinted panel fills
+--color-border
+#E2DDD6
+Card borders, dividers
+--color-border-strong
+#C8C2B8
+Emphasized borders
+--color-status-success
+#1A6B3C
+Pass, verified, excellent
+--color-status-warning
+#92580A
+Risk medium, fair band
+--color-status-danger
+#8B1A1A
+Risk high, poor band, errors
+
+Dark Mode Palette
+Token
+Light Value → Dark Value
+--color-bg-primary
+#FAF8F4  →  #0F1117
+--color-bg-card
+#FFFFFF  →  #1A1D26
+--color-bg-subtle
+#F0EDE8  →  #22263A
+--color-bg-navy
+#1A2744  →  #0A0E1A
+--color-text-primary
+#1C1C1E  →  #F5F4F0
+--color-text-body
+#3A3A3C  →  #C8C5BC
+--color-border
+#E2DDD6  →  #2E3245
+--color-accent-gold
+#B8924A  →  #D4A860 (slightly lighter)
+--color-accent-blue
+#2B5CE6  →  #5B82FF (slightly lighter)
+
+6.2  Typography System
+Scale
+Size
+Weight
+Usage
+Display
+48–56px / 3rem
+Bold 700
+Landing page headline only
+H1
+32px / 2rem
+Bold 700
+Page titles
+H2
+24px / 1.5rem
+SemiBold 600
+Section headings
+H3
+20px / 1.25rem
+SemiBold 600
+Card headings, sub-sections
+H4
+17px / 1.06rem
+Medium 500
+Small headings, labels
+Body Large
+17px / 1.06rem
+Regular 400
+Primary body copy
+Body
+15px / 0.94rem
+Regular 400
+Standard body, card content
+Body Small
+13px / 0.81rem
+Regular 400
+Metadata, timestamps, captions
+Label
+12px / 0.75rem
+Medium 500, UPPERCASE, 0.08em tracking
+Status labels, section tags
+Score Display
+64–80px / 4–5rem
+Bold 700
+Creator Credit Score numeral only
+Mono
+13px / 0.81rem
+Mono Regular
+Technical values, IDs, handles
+
+Primary font: Inter or similar geometric sans-serif (system-ui fallback acceptable for MVP).
+Score numeral may use a tabular-figures variant for alignment stability.
+
+6.3  Spacing System
+8px base grid. All spacing values are multiples of 4px.
+Token
+Value
+Usage
+--space-1
+4px
+Micro gaps, icon padding
+--space-2
+8px
+Tight internal spacing
+--space-3
+12px
+Small element gaps
+--space-4
+16px
+Standard internal padding
+--space-5
+20px
+Card padding (small)
+--space-6
+24px
+Card padding (standard)
+--space-8
+32px
+Section internal gaps
+--space-10
+40px
+Section spacing
+--space-12
+48px
+Large section breaks
+--space-16
+64px
+Page section margins
+
+6.4  Card System
+Card Variant
+Border Radius
+Shadow
+Border
+Usage
+Card Default
+12px
+0 1px 4px rgba(0,0,0,0.06)
+1px solid --color-border
+Standard content cards
+Card Score
+16px
+0 4px 24px rgba(0,0,0,0.08)
+2px solid --color-accent-gold at 30%
+Score panel card
+Card Elevated
+12px
+0 8px 32px rgba(0,0,0,0.12)
+none
+Modal, dropdown, overlay
+Card Flat
+8px
+none
+1px solid --color-border
+Table rows, list items
+Card Warning
+8px
+none
+1px solid --color-status-warning
+Risk signal panels
+Card Danger
+8px
+none
+1px solid --color-status-danger
+High-risk indicators
+
+6.5  Button System
+Variant
+Style
+Usage
+Primary — Gold
+Bg: --color-accent-gold, text: white, radius: 8px, 48px height
+Primary CTAs: Analyze, Invite, Upgrade
+Primary — Navy
+Bg: --color-bg-navy, text: white, radius: 8px
+Auth actions, form submissions
+Secondary
+Bg: transparent, border: --color-border, text: primary, radius: 8px
+Secondary actions
+Ghost
+Bg: transparent, no border, text: muted
+Tertiary: cancel, back
+Destructive
+Bg: transparent, border: danger, text: danger
+Delete, revoke actions
+Icon Button
+40px × 40px, circular or 8px radius, ghost style
+Share, copy, close
+
+All buttons: min-height 44px for touch compliance. Disabled state: 40% opacity, cursor not-allowed. Loading state: spinner replaces text.
+
+6.6  Input System
+State
+Visual Treatment
+Default
+Border: --color-border. BG: white. Placeholder: muted. Height: 52px for primary search.
+Focused
+Border: --color-accent-blue (2px). Ring: 3px accent-blue at 20% opacity.
+Valid
+Border: --color-status-success. Checkmark icon trailing.
+Invalid
+Border: --color-status-danger. Error text below, 12px, danger color.
+Loading
+Spinner icon trailing. Input disabled.
+Disabled
+BG: --color-bg-subtle. Border: muted. Opacity: 60%.
+
+6.7  Badge & Status System
+Badge Type
+Style
+Examples
+Platform badge
+Pill: 6px radius. YouTube: red bg. Instagram: purple gradient subtle.
+YouTube · Instagram
+Score band
+Pill: 6px radius. Color per band.
+Excellent · Good · Fair · Poor
+Confidence
+Ghost pill with icon. Navy text.
+High Confidence · Medium · Low
+Data mode
+Icon + text, small label.
+Public Mode · Verified Mode
+Risk level
+Colored left border, 2px. BG tinted.
+Low Risk · Medium Risk · High Risk
+Verified
+Gold shield icon + 'Verified' text.
+✦ Verified Score
+Private
+Lock icon + 'Private Account'
+🔒 Private Account
+Analysis status
+Dot indicator: animated for active.
+● Analyzing · ✓ Complete · ✗ Failed
+
+6.8  Score Visualization Spec
+Score Arc Component
+	•	Geometry: 180° open arc (semicircle), opening downward. NOT a full circle.
+	•	Track: thin base arc in --color-border. Fill: animated from 0 to score value on mount.
+	•	Fill color: transitions from danger (red) through warning (amber) to gold (excellent) along the arc.
+	•	Center: large numeric score value. Below: band label. Below that: confidence badge.
+	•	Minimum width: 240px. Maximum: 320px.
+	•	Stroke width: 12px for track, 14px for fill.
+
+⚙  Score Arc — Technical Notes
+Recommended implementation: SVG arc with stroke-dasharray/dashoffset animation. Do not use canvas for MVP. Arc fill color should be a CSS gradient mapped to the score range. Animation duration: 1200ms, ease-out cubic.
+
+6.9  Chart & Data Visualization
+Chart Type
+Usage
+Style Notes
+Dimension bar
+Sub-metric scores within dimension cards
+Thin horizontal bar, 6px height, rounded ends, gold fill on ivory track
+Engagement trend
+Post-by-post ER over time (expanded view)
+Simple line chart, single color (navy), minimal axes
+Score arc
+Primary score visualization
+See 6.8 above
+Follower growth sparkline
+Compact growth indicator in Growth Health dimension
+Small 60×24px sparkline, no axes, navy line
+Platform comparison
+Side-by-side platform sub-scores
+Two vertical bars, labeled YouTube / Instagram
+All charts: no legends unless strictly necessary. Labels inline or on hover only. No gridlines on primary charts — subtle only.
+
+07  Interaction & Animation System
+7.1  Microinteraction Catalogue
+Interaction
+Trigger
+Behavior
+Duration
+Score reveal
+Dashboard mount
+Score arc fills from 0 to value. Numeral counts up from 0. Band label fades in after arc completes.
+1200ms arc + 400ms label
+Dimension expand
+Click dimension card
+Card height animates open. Content fades in. Other cards remain visible.
+240ms ease-out
+Button hover
+Mouse enter
+Background lightens 8%. Subtle scale: 1.01. Border color deepens.
+80ms ease
+Button press
+Mouse down
+Scale: 0.98. Instant.
+40ms ease-in
+Input focus ring
+Focus
+2px border + 3px outer ring fades in.
+120ms ease
+Pipeline step activate
+Step state change
+Step icon transitions: hollow → spinning gold ring. Label brightens.
+300ms ease
+Pipeline step complete
+Step finishes
+Spinning ring → checkmark with subtle bounce.
+400ms spring
+Card hover
+Mouse enter
+Shadow deepens slightly. Lift: translateY(-1px).
+120ms ease
+Toast notification
+Action result
+Slides in from bottom-right. Auto-dismiss 4s. Manual close.
+200ms slide + 200ms fade out
+Modal open
+Trigger action
+Overlay fades in. Modal scales from 0.96 to 1. Background locks scroll.
+200ms ease-out
+Modal close
+Escape / overlay click / close
+Modal scales to 0.96 and fades. Overlay fades.
+150ms ease-in
+Page transition
+Route change
+Subtle fade. No sliding — too casual.
+160ms ease
+Score arc hover
+Mouse enter arc
+Tooltip shows raw score + percentile.
+100ms
+Copy to clipboard
+Copy button
+Button text: 'Copied!' for 2s. Subtle green flash.
+instant + 2000ms reset
+
+7.2  Animation Principles
+	•	Animations serve information, not aesthetics. Every animation should make the UI more legible.
+	•	Duration discipline: under 200ms for UI responses, under 400ms for transitions, under 1400ms for reveals.
+	•	Easing: ease-out for entries (feels responsive), ease-in for exits (feels clean), spring for celebrates.
+	•	Reduce motion: all animations must respect prefers-reduced-motion. Provide instant/opacity-only fallbacks.
+	•	Never animate layout shifts. Never animate font-size or line-height.
+
+7.3  Loading States
+Context
+Loading Pattern
+Page-level loading
+Full pipeline screen (Page 4). Never a spinner with no context.
+Component loading
+Skeleton placeholder — same shape as loaded state, animated shimmer.
+Button loading
+Spinner replaces button text. Button disabled. Size preserved.
+Cached result
+Score appears immediately. Small 'Cached result — [date]' label shown.
+Inline data refresh
+Spinner inside the specific data cell or chart. Not page-level.
+
+7.4  Skeleton Screen Spec
+Skeleton elements use background: linear-gradient(90deg, --color-bg-subtle, --color-border, --color-bg-subtle) with backgroundSize: 200% and animation that slides the gradient left to right at 1.5s infinite.
+	•	Score arc skeleton: arc shape outlined in skeleton fill
+	•	Card skeleton: full card outline with 2–3 lines of text skeleton
+	•	Table row skeleton: columns filled with skeleton bars
+	•	Avatar skeleton: circle
+
+08  Responsive Behavior
+8.1  Breakpoint System
+Breakpoint
+Width
+Layout Mode
+Target Device
+Mobile S
+320–374px
+Single column, compact
+Small phones
+Mobile
+375–767px
+Single column, standard
+iPhone, standard Android
+Tablet
+768–1023px
+1–2 columns, hybrid nav
+iPad, large Android
+Desktop
+1024–1439px
+Full layout, sidebar optional
+Laptop
+Desktop XL
+1440px+
+Max-width container: 1280px
+Large monitors
+
+8.2  Page-by-Page Responsive Behavior
+Page
+Desktop
+Mobile
+Landing
+Side-by-side hero + search. 3-column feature grid.
+Stacked. Search full-width. Single-column features.
+Auth
+Two-column: brand panel + form.
+Form only. Brand panel hidden.
+Search Input
+Centered card, max 600px, recent searches below.
+Full-width card. Slightly smaller input.
+Loading
+Centered pipeline, max 480px.
+Full-width pipeline. Same single-column.
+Dashboard
+Score panel left + meta right. Dimensions 2×2 grid.
+Score stacked above meta. Dimensions single-column.
+Private Profile
+Centered card, max 560px.
+Full-width. CTA sticky bottom.
+Error
+Centered card, max 480px.
+Full-width. Actions below explanation.
+Invite Modal
+Modal overlay, centered, 560px.
+Full-height sheet from bottom (iOS style).
+Verified Flow
+Centered, max 480px.
+Full-width, comfortable vertical spacing.
+Pricing
+3-column tier cards.
+Horizontal scroll on tiers. Or stacked with toggle.
+
+8.3  Mobile-Specific Patterns
+	•	Bottom sheet instead of modal on mobile (Invite Creator, methodology)
+	•	Sticky CTA bar at bottom of score dashboard on mobile: 'Invite Creator' button
+	•	Tap to expand dimension cards (no hover state on mobile)
+	•	Score arc scales proportionally to screen width: min 200px, max 280px on mobile
+	•	Navigation: hamburger menu slides in from right. Full-screen overlay.
+	•	All touch targets minimum 44×44px
+
+09  Accessibility Notes
+9.1  WCAG 2.1 AA Compliance Requirements
+Requirement
+Implementation Note
+Color contrast — text
+All body text: minimum 4.5:1 ratio. Large text: 3:1. Use --color-text-primary on --color-bg-primary (contrast verified).
+Color contrast — interactive
+All button and input states: 3:1 minimum. Gold CTA on white: verify at final hex values.
+Focus indicators
+Visible 2px focus ring on ALL interactive elements. Never suppress outline entirely.
+Keyboard navigation
+Tab order follows visual flow. Modal traps focus. Escape closes modals/sheets.
+Screen reader labels
+All icon buttons: aria-label. Score arc: aria-label='Creator Credit Score: [value], Band: [band], Confidence: [level]'.
+Form labels
+All inputs have associated <label>. Error messages linked via aria-describedby.
+Loading states
+aria-live='polite' on pipeline status. aria-busy='true' on loading containers.
+Reduced motion
+All animations wrapped in @media (prefers-reduced-motion). Fallback: instant or opacity-only.
+Color meaning
+Never use color alone to convey meaning. Risk levels: color + icon + label text.
+
+9.2  Score Accessibility
+	•	Score arc SVG: role='img' with aria-label describing score, band, and confidence
+	•	Dimension scores: accessible as a data table or list with text alternatives
+	•	Risk signals: plain text with risk level as text, not just color
+
+9.3  Platform-Specific Notes
+	•	Mobile: test with VoiceOver (iOS) and TalkBack (Android) for core flows
+	•	Score reveal animation: must not trigger seizure risk — no flashing, smooth arc fill only
+	•	All charts have text-based data alternatives (table or labeled values)
+
+10  MVP UX Risks & Mitigations
+10.1  Risk Register
+Risk
+Impact
+Likelihood
+Mitigation
+Loading time erodes trust
+High
+High
+Premium loading screen (Page 4). Contextual messages. Progress animation. Never show a blank spinner.
+Score feels arbitrary
+High
+Medium
+Methodology disclosure accordion on every score page. Hover tooltips on every metric. 'Why this score?' link.
+Private profile creates dead end
+Medium
+High
+Private profile state (Page 6) is a conversion opportunity, not a failure. Invite CTA is primary action.
+Platform asymmetry confuses users
+Medium
+Medium
+Always label which platform each data point comes from. Never blend YouTube + Instagram scores without labeling.
+Score number mismatch on re-run
+High
+Low
+24h cache. Score version labeled. 'Scores are deterministic within a 24h window' tooltip in meta panel.
+Invite flow feels spammy to creators
+Medium
+Medium
+Verified flow (Page 9) leads with data transparency. Creator controls consent. Privacy assurance prominent.
+Mobile score dashboard too dense
+High
+Medium
+Progressive disclosure on mobile. Default: score + 4 dimension scores only. Expand for sub-metrics.
+Error states feel like product failure
+Medium
+Medium
+Error copy attributes failures to platform limitations, not CreatorScore. Always provide next action.
+Users don't understand score bands
+Medium
+Low
+Band reference visible on every score. Hover tooltip explains the band range and meaning.
+
+10.2  Pre-Launch UX Checklist
+Before MVP launch, validate the following:
+
+	•	Score reveal animation tested on 3G mobile connection
+	•	Loading screen tested at 45-second maximum duration
+	•	Private profile state: invite email sends correctly and creator receives branded email
+	•	Error states: test all 6 error types with real failure conditions
+	•	Score dashboard: test with creator that has only 3 posts (minimum data)
+	•	Dark mode: all 10 pages verified at full viewport
+	•	Keyboard navigation: complete search-to-score flow without mouse
+	•	Mobile: complete flow on iPhone SE (smallest supported viewport: 375px)
+	•	Score accessibility: VoiceOver reads score, band, and confidence correctly
+	•	Methodology disclosure: expandable accordion works and content is accurate
+
+★  Implementation Priority Note
+Build in this sequence: Landing → Auth → Search Input → Loading Screen → Dashboard (public mode) → Private Profile State → Error States → Invite Modal → Verified Flow → Pricing. The loading screen and score reveal animation are disproportionately high-value for perceived quality — invest here.
+
+
+CreatorScore  ·  UX Flow + Wireframes + UI/UX System  ·  MVP v1.0  ·  Confidential
+This document is the complete design specification for MVP implementation.

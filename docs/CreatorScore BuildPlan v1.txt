@@ -1,0 +1,1514 @@
+CREATORSCORE
+Build Implementation Plan
+AI Agent Execution Blueprint — Gemini Flash
+
+Version
+1.0 — MVP Edition
+Classification
+Confidential — Internal Technical Document
+Target Agent
+Gemini Flash / Gemini 2.5 Pro
+Stack
+Next.js · TypeScript · Tailwind · Supabase · Playwright · Vercel
+Platforms
+YouTube (API-first) + Instagram (managed scraping)
+Est. Build Time
+~28 days (1 developer, AI-assisted)
+
+
+1. Overview
+CreatorScore is a creator intelligence SaaS for brands. A brand inputs a public YouTube or Instagram handle and receives a Creator Credit Score (0–1000) based on four dimensions: Engagement Authenticity, Audience Quality, Growth Health, and Content Consistency.
+
+This document is a task execution blueprint for a coding AI agent (Gemini Flash). It is not a brainstorming document. Every section is structured for direct agent execution: atomic tasks, file targets, acceptance criteria, and prompt strategies are provided for each build phase.
+
+🎯 MVP Truth Test
+Can a brand paste a handle → wait → receive a score → understand the result → invite creator if needed? If YES, MVP is complete. Ship nothing else.
+
+1.1 MVP Feature Scope (Fixed)
+Feature
+Description
+Priority
+Authentication
+Email/password + Google OAuth via Supabase Auth
+P0
+Landing Page
+Hero + search input + pricing preview
+P0
+Handle Search
+Accept raw handle, URL, or @username input
+P0
+Platform Detection
+Auto-detect YouTube vs Instagram from URL structure or prompt
+P0
+On-Demand Scraping
+YouTube: API-first (Data API v3). Instagram: managed service (ScraperAPI/BrightData)
+P0
+Scoring Engine
+4 dimensions, weighted formula, 0–1000 output, confidence labels
+P0
+Dashboard
+Score card, dimension breakdown, risk flags, explainability layer
+P0
+Caching
+24h Supabase cache, serve cached results on repeat lookups
+P0
+Invite Creator Flow
+Brand sends invite link, creator connects OAuth, score upgrades to High
+P1
+Verified Creator Flow
+OAuth callback, verified re-score, confidence badge upgrade
+P1
+
+⚠ IMPORTANT
+OUT OF SCOPE (DO NOT BUILD): TikTok, CRM, campaign management, payments, marketplace, API monetization, creator self-registration, public creator pages, sponsorship pricing engine, score history UX, force-refresh mechanic, email completion queuing.
+
+2. Build Philosophy
+2.1 Core Principles for Agent Execution
+Principle
+Rule
+Sequential build order
+Build infrastructure before features. Never build a feature on an unfinished dependency.
+Modular files
+Each scraper, scorer, and API route is an independent file. No monolithic route handlers.
+Type-first
+Define TypeScript types/interfaces before implementing them. Types live in /types/.
+Test at checkpoints
+Run validation at each phase before advancing. Silent failures are worse than loud ones.
+No Playwright on Vercel
+Playwright runs on Railway worker ONLY. Vercel routes delegate via HTTP to Railway.
+No fabricated scores
+Private/inaccessible profiles: show available metadata + "Analysis Unavailable". Never generate a score.
+Score determinism
+Same handle + same day + same formula version = identical score. No randomness in scoring functions.
+Cache before scrape
+Always check Supabase cache_entries before initiating a scrape job.
+
+2.2 Recommended Build Order
+The following order minimizes technical risk and enables earliest possible validation:
+
+Phase
+Name
+Days
+Key Risk Avoided
+0
+Project Setup + Schema
+1–2
+Misaligned foundations; schema drift
+1
+UI Shell + Design System
+3–5
+Rework due to unestablished component patterns
+2
+Authentication
+6–7
+Auth bolted on late; RLS misconfig
+3
+Search Flow + Platform Detection
+8–9
+Ambiguous handle parsing breaking scraper
+4
+YouTube Scraping Pipeline
+10–13
+API quota issues discovered late
+5
+Scoring Engine
+14–16
+Engine built before real data available
+6
+Dashboard UI
+17–19
+UI built without real score data shape
+7
+Instagram Scraping Pipeline
+20–22
+IG instability blocking YT development
+8
+Caching Layer
+23–24
+Cache added as afterthought; key collisions
+9
+Invite + Verified Flow
+25–26
+OAuth flow breaking core loop
+10
+Polish + QA + Deploy
+27–28
+Technical debt shipped to production
+
+3. Phase-by-Phase Plan
+PHASE 0
+Project Setup + Schema
+Days 1–2
+
+Objective
+Establish the monorepo structure, install dependencies, configure Supabase project, run all database migrations, and verify environment variables are wired correctly.
+
+Deliverables
+	•	Next.js 14 + TypeScript + Tailwind project initialized
+	•	pnpm workspace configured
+	•	Supabase project created with all 7 tables migrated
+	•	Railway scraper-worker project scaffolded
+	•	All environment variables documented in .env.example
+	•	ESLint + Prettier + tsconfig configured
+
+Dependencies
+None. This is the root phase.
+
+Completion Criteria
+	•	`pnpm dev` runs without errors
+	•	Supabase Studio shows all 7 tables (users, searches, profiles, posts, scores, invites, cache_entries)
+	•	`pnpm type-check` passes with zero errors
+	•	Railway worker project deploys (returns 200 on /health endpoint)
+
+PHASE 1
+UI Shell + Design System
+Days 3–5
+
+Objective
+Build all shared UI components, establish the design token system, and render static versions of all 10 pages. No live data — use hardcoded fixtures.
+
+Deliverables
+	•	Design tokens as Tailwind config (colors, spacing, typography)
+	•	ScoreCard, ScoreBreakdown, ConfidenceBadge, HandleInput, LoadingStates components
+	•	Static renders of: Landing, Auth, Search, Loading, Dashboard, Private Profile, Error, Invite Modal, Verified Flow, Pricing
+	•	Score arc SVG component (animated, 0–1000)
+
+Dependencies
+	•	Phase 0 complete
+
+Completion Criteria
+	•	All 10 pages render without console errors
+	•	Score arc animates from 0 to any target value on mount
+	•	Responsive: dashboard correct at 375px and 1440px viewports
+	•	Score band colors correct: Red 0–299, Amber 300–549, Blue 550–799, Green 800–1000
+
+PHASE 2
+Authentication
+Days 6–7
+
+Objective
+Implement Supabase Auth for brand accounts. Email/password and Google OAuth. Protect authenticated routes. Establish Supabase client factory pattern.
+
+Deliverables
+	•	Supabase client factory (lib/db/supabase.ts) — server + client variants
+	•	Login and signup pages functional
+	•	Google OAuth flow end-to-end
+	•	Auth middleware protecting /search and /dashboard routes
+	•	Session persistence across page refreshes
+
+Dependencies
+	•	Phase 0 (Supabase project and users table)
+
+Completion Criteria
+	•	User can register with email/password, receive confirmation, and sign in
+	•	Google OAuth creates a user record in Supabase users table
+	•	Unauthenticated request to /search redirects to /login
+	•	Auth middleware injects user context into all API routes
+
+PHASE 3
+Search Flow + Platform Detection
+Days 8–9
+
+Objective
+Build the handle input component, platform detection utility, handle normalization, and the /api/analyze route stub that validates input and returns a job ID.
+
+Deliverables
+	•	platformDetect.ts — detects youtube/instagram from URL or handle pattern
+	•	handleNormalize.ts — strips @, lowercases, extracts handle from full URLs
+	•	HandleInput component with live validation, platform auto-detection, submit
+	•	/api/analyze route — validates input, checks cache, returns jobId or cached result
+	•	/search page wired to API
+
+Dependencies
+	•	Phase 2 (Auth middleware must protect /api/analyze)
+
+Completion Criteria
+	•	pasting https://youtube.com/@mkbhd detects platform=youtube, handle=mkbhd
+	•	@cristiano → platform prompt shown (ambiguous)
+	•	instagram.com/cristiano → platform=instagram, handle=cristiano
+	•	Invalid handle shows inline error without page reload
+	•	/api/analyze returns { source: "scraping", jobId: "uuid" } for valid cache-miss input
+
+PHASE 4
+YouTube Scraping Pipeline
+Days 10–13
+
+Objective
+Build the complete YouTube data collection pipeline: API adapter (YouTube Data API v3 primary), Playwright fallback for supplemental data, parser, and Railway worker integration.
+
+Deliverables
+	•	scraper-worker/scraper/youtube.ts — Express route handler
+	•	lib/scrapers/youtube.ts — API-first adapter implementing ScraperAdapter interface
+	•	lib/parsers/youtube.ts — raw API response → RawProfileData
+	•	YouTube API quota management (5 units/analysis, 10K/day limit)
+	•	Private/unavailable channel detection → PRIVATE_PROFILE error
+	•	Retry logic with exponential backoff (3 attempts, 2s/4s/8s)
+
+Dependencies
+	•	Phase 0 (Railway worker scaffolded, YOUTUBE_API_KEY env var)
+	•	Phase 3 (ScraperAdapter interface in lib/scrapers/types.ts)
+
+Completion Criteria
+	•	Scraping @mkbhd returns subscriber_count, last 20 videos with views/likes/comments/published_at
+	•	Scraping a private/deleted channel returns { success:false, error:"PRIVATE_PROFILE" }
+	•	Retry fires 3 times with backoff before returning TIMEOUT
+	•	All fields match types.ts RawProfileData shape (TypeScript compile passes)
+
+PHASE 5
+Scoring Engine
+Days 14–16
+
+Objective
+Implement the full 4-dimension scoring engine. Each dimension is an independent pure function. The engine produces a deterministic 0–1000 score with confidence label from any valid RawProfileData input.
+
+Deliverables
+	•	lib/scoring/dimensions/engagementAuthenticity.ts — A1 ER, A2 CLR, A3 EVS, A4 CQS
+	•	lib/scoring/dimensions/audienceQuality.ts — B1 FFR, B2 EFCS, B3 GEC
+	•	lib/scoring/dimensions/growthHealth.ts — C1 CPT, C2 FVP, C3 ESAS
+	•	lib/scoring/dimensions/contentConsistency.ts — D1 PFS, D2 PIV, D3 RS
+	•	lib/scoring/normalize.ts — all 4 normalization patterns (tiered, linear, ratio, inverted)
+	•	lib/scoring/engine.ts — orchestrates all 4 dimensions, weighted sum, 0–1000 output
+	•	lib/scoring/confidence.ts — assigns Low/Medium/High based on data coverage
+	•	Unit tests for all 12 metrics and edge cases (0 posts, new account, private)
+
+Dependencies
+	•	Phase 4 (real RawProfileData shape confirmed from YouTube scraper)
+
+Completion Criteria
+	•	Same RawProfileData input always produces identical score (determinism test)
+	•	Score for a creator with 0 posts = 0, no exception thrown
+	•	Score for a creator with perfect metrics ≥ 900
+	•	Confidence = Medium for full public scrape (coverage ≥ 65%), Low below
+	•	All 12 metric functions are pure (no side effects, no DB calls)
+
+Formula Version
+Every score must include formula_version: "v1.0" in its output. When the scoring methodology changes, increment to v1.1, v1.2, etc. Historical scores retain their original formula_version tag. Never retroactively recalculate.
+
+PHASE 6
+Dashboard UI
+Days 17–19
+
+Objective
+Wire the static dashboard shell (from Phase 1) to real API data. Implement polling, loading states, score reveal animation, dimension expansion, and risk flag rendering.
+
+Deliverables
+	•	/api/report?jobId route — polls scrape job status, returns ScoreReport when complete
+	•	Dashboard page polling /api/report every 2s until complete or timeout
+	•	Score arc animation triggered on dashboard mount with real score value
+	•	Dimension cards: collapsed (score + 1-line explanation) and expanded (all sub-metrics)
+	•	Risk flags panel with severity color coding
+	•	Private profile state: lock icon, partial metadata, Invite CTA
+	•	All 6 error states rendered (see UX doc error matrix)
+	•	Loading pipeline: 6-step animated progress states
+
+Dependencies
+	•	Phase 5 (real score data shape from scoring engine)
+	•	Phase 4 (YouTube scraper returning real data to score)
+
+Completion Criteria
+	•	End-to-end flow: submit @mkbhd → loading screen → full dashboard renders with real score
+	•	Score arc animates correctly on every mount
+	•	Expanding a dimension card shows A1–A4 / B1–B3 / C1–C3 / D1–D3 sub-scores
+	•	Private profile (test with a known private account) shows lock state, no score
+
+PHASE 7
+Instagram Scraping Pipeline
+Days 20–22
+
+Objective
+Build the Instagram data collection pipeline using a managed scraping service (ScraperAPI or BrightData) as primary. NOT raw Playwright on Vercel. Build clean failure handling.
+
+Deliverables
+	•	scraper-worker/scraper/instagram.ts — managed service HTTP adapter
+	•	lib/scrapers/instagram.ts — ScraperAdapter implementation for Instagram
+	•	lib/parsers/instagram.ts — raw service response → RawProfileData
+	•	Private account detection → PRIVATE_PROFILE error
+	•	ScraperAPI/BrightData integration with proxy rotation enabled
+	•	Instagram-specific normalization: FFR metric, post type handling (image/reel/carousel)
+
+Dependencies
+	•	Phase 5 (scoring engine handles Instagram-specific metrics: FFR, no view count)
+	•	Phase 4 (ScraperAdapter interface established)
+
+Completion Criteria
+	•	Scraping @natgeo returns follower_count, last 12 posts with likes/comments/published_at/post_type
+	•	Scraping a private Instagram account returns { success:false, error:"PRIVATE_PROFILE" }
+	•	End-to-end: @natgeo → full score dashboard renders with Instagram data
+	•	FFR metric computes correctly (following_count not available = metric skipped, weight redistributed)
+
+⚠ IMPORTANT
+Instagram scraping is inherently fragile. DOM structure changes without notice. Build clean failure handling: any parse failure routes to private/inaccessible state, never a raw error. Never surface scraper internals to the user.
+
+PHASE 8
+Caching Layer
+Days 23–24
+
+Objective
+Implement the 24-hour Supabase cache. All analysis results are stored with TTL. Repeat lookups within 24h return cached results instantly without triggering a new scrape.
+
+Deliverables
+	•	lib/cache/cacheManager.ts — get(key), set(key, result, ttlHours), invalidate(key)
+	•	Cache key format: "{platform}:{normalizedHandle}" (e.g., "youtube:mkbhd")
+	•	/api/analyze route updated to check cache before initiating scrape
+	•	Cache hit response includes { source:"cache", cachedAt: ISO timestamp }
+	•	Dashboard shows "Cached result — [date]" badge for cached results
+	•	Supabase scheduled function to purge expired cache_entries (daily)
+
+Dependencies
+	•	Phase 6 (dashboard must render cached results with cache badge)
+	•	Phase 7 (both scrapers must write results to cache on success)
+
+Completion Criteria
+	•	First lookup of @mkbhd: triggers scrape, result stored in cache_entries
+	•	Second lookup of @mkbhd within 24h: returns cached result in < 1.5s, no scrape triggered
+	•	cache_entries row has correct expires_at = scraped_at + 24 hours
+	•	Expired entries (simulate by setting expires_at to past): triggers fresh scrape
+
+PHASE 9
+Invite + Verified Flow
+Days 25–26
+
+Objective
+Implement the brand-to-creator invite flow and the creator OAuth verification flow. Pro tier feature. Invite tokens expire in 72 hours. On creator OAuth, re-score with verified data, confidence upgrades to High.
+
+Deliverables
+	•	/api/invite — generates UUID token, stores in invites table, returns invite URL
+	•	Invite modal UI — email send + copy link modes
+	•	/verify/[token] page — token validation, data transparency panel, OAuth buttons
+	•	/api/verify/callback — OAuth code exchange, token storage, verified re-score trigger
+	•	Brand notification: "Creator verified — updated report ready" (in-app toast, MVP)
+	•	Confidence badge upgrades from Medium → High on verified dashboard
+
+Dependencies
+	•	Phase 5 (scoring engine accepts verified mode flag for higher-confidence inputs)
+	•	Phase 8 (verified mode caches separately from public mode)
+
+Completion Criteria
+	•	Brand on Pro tier: "Invite Creator" button visible on dashboard
+	•	Invite link generated, token stored in invites table with correct expires_at
+	•	Creator clicks link: /verify/[token] loads with brand name and data permissions displayed
+	•	After OAuth: score regenerates with confidence=High, Verified badge shown on dashboard
+	•	Expired invite token (> 72h): /verify/[token] shows "Invite expired" message
+
+PHASE 10
+Polish + QA + Deploy
+Days 27–28
+
+Objective
+End-to-end testing of all flows, error state validation, performance check, production environment configuration, and deployment to Vercel + Railway.
+
+Deliverables
+	•	Rate limiting wired on all API routes (10 searches/hr per user, 20/hr per IP unauth)
+	•	Zod validation on all API request bodies
+	•	All 6 error states tested with real failure conditions
+	•	Production environment variables set on Vercel and Railway
+	•	Custom domain configured (CNAME to Vercel)
+	•	Supabase RLS policies verified (users can only read their own data)
+	•	MVP Readiness Checklist (Section 10) passed fully
+
+Dependencies
+	•	All previous phases complete
+
+
+4. Task Breakdown
+All tasks are atomic — small enough for a single AI agent prompt. Each task has a clear input state, output state, and acceptance criterion. Tasks within a phase are ordered by dependency.
+
+Phase 0 — Project Setup
+Task ID
+Description
+Files Affected
+Done When
+0.1
+Init Next.js 14 + TS + Tailwind + pnpm
+package.json, tsconfig.json, tailwind.config.ts, next.config.ts
+pnpm dev runs on :3000
+0.2
+Configure Tailwind with CreatorScore design tokens (colors, spacing, fonts)
+tailwind.config.ts, app/globals.css
+All CSS variables available
+0.3
+Create Supabase project, get URL + anon key
+.env.local, .env.example
+Supabase Studio accessible
+0.4
+Write migration: users, searches, profiles, posts tables
+supabase/migrations/001_core.sql
+4 tables visible in Studio
+0.5
+Write migration: scores, invites, cache_entries tables
+supabase/migrations/002_scoring.sql
+3 tables visible in Studio
+0.6
+Enable RLS on all 7 tables; add basic policy stubs
+supabase/migrations/003_rls.sql
+RLS enabled, policies exist
+0.7
+Scaffold Railway scraper-worker: Express + Playwright install + /health endpoint
+scraper-worker/index.ts, scraper-worker/package.json, Dockerfile
+GET /health returns 200
+0.8
+Define all TypeScript types: RawProfileData, ScoreResult, ScoreReport, NormalizedProfile
+types/scraper.ts, types/score.ts, types/db.ts
+tsc --noEmit passes
+
+Phase 1 — UI Shell
+Task ID
+Description
+Files Affected
+Done When
+1.1
+Build ScoreArc SVG component with animated fill 0→score
+components/ScoreArc.tsx
+Animates 0→742 in 1200ms
+1.2
+Build ScoreCard component (score + band + confidence badge)
+components/ScoreCard.tsx, components/ConfidenceBadge.tsx
+Renders all 5 bands correctly
+1.3
+Build ScoreBreakdown: 4 dimension bars with expand/collapse
+components/ScoreBreakdown.tsx
+Expand shows sub-metrics
+1.4
+Build HandleInput with platform toggle + inline validation
+components/HandleInput.tsx
+Validates 5 handle formats
+1.5
+Build LoadingStates: 6-step pipeline with animations
+components/LoadingStates.tsx
+Steps animate sequentially
+1.6
+Build landing page (static, no data)
+app/page.tsx
+Renders at / with search input
+1.7
+Build auth pages (static shell)
+app/(auth)/login/page.tsx, signup/page.tsx
+Both pages render
+1.8
+Build search input page (static)
+app/search/page.tsx
+Renders with HandleInput
+1.9
+Build dashboard page (static, fixture data)
+app/dashboard/[reportId]/page.tsx
+Renders with hardcoded score 742
+1.10
+Build private profile state, error states, invite modal, verified flow, pricing pages (static)
+app/score/[handle]/private/page.tsx, error/page.tsx, app/invite/page.tsx, app/verify/page.tsx, app/pricing/page.tsx
+All 5 pages render
+
+Phase 2 — Authentication
+Task ID
+Description
+Files Affected
+Done When
+2.1
+Build Supabase client factory (server + client exports)
+lib/db/supabase.ts
+Both exports typed correctly
+2.2
+Wire login page to Supabase email/password auth
+app/(auth)/login/page.tsx
+User can sign in, session created
+2.3
+Wire signup page to Supabase auth + create users row
+app/(auth)/signup/page.tsx
+New user appears in users table
+2.4
+Add Google OAuth provider in Supabase + frontend button
+app/(auth)/login/page.tsx
+Google OAuth flow completes
+2.5
+Build auth middleware for API routes (validate session)
+lib/auth/middleware.ts
+401 on unauthenticated API call
+2.6
+Add route protection: /search and /dashboard redirect to /login if unauthenticated
+middleware.ts (Next.js root)
+Redirect fires correctly
+2.7
+Wire Supabase typed queries helper
+lib/db/queries.ts
+Typed query functions available
+
+Phase 3 — Search Flow
+Task ID
+Description
+Files Affected
+Done When
+3.1
+Build platformDetect utility (URL pattern matching for YT and IG)
+lib/utils/platformDetect.ts
+All test cases in acceptance criteria pass
+3.2
+Build handleNormalize utility (strip @, extract from URL, lowercase)
+lib/utils/handleNormalize.ts
+5 input formats normalize correctly
+3.3
+Build rateLimiter utility (per-user and per-IP)
+lib/utils/rateLimiter.ts
+Throws RateLimitError after 10 calls/hr
+3.4
+Build /api/analyze route: validate input → check cache → return jobId or cached
+app/api/analyze/route.ts
+Returns { source, jobId } or { source:"cache", report }
+3.5
+Wire search page to /api/analyze and navigate to /analysis/[handle] on submit
+app/search/page.tsx
+Submit → navigate to loading page
+3.6
+Add Zod schema for /api/analyze request validation
+lib/validation/schemas.ts
+Invalid body returns 400 with message
+
+Phase 4 — YouTube Scraping
+Task ID
+Description
+Files Affected
+Done When
+4.1
+Define ScraperAdapter interface and ScraperResult types
+lib/scrapers/types.ts
+Interface defined, exported
+4.2
+Build YouTube API adapter: fetch channel stats + last 20 videos via YT Data API v3
+lib/scrapers/youtube.ts
+Returns RawProfileData for @mkbhd
+4.3
+Build YouTube parser: API response → RawProfileData normalized shape
+lib/parsers/youtube.ts
+All fields populated, types match
+4.4
+Build scrapeWithRetry wrapper (3 attempts, exponential backoff)
+lib/scrapers/index.ts
+3 retries fire with 2s/4s/8s delays
+4.5
+Build Railway worker YouTube route: POST /scrape/youtube
+scraper-worker/scraper/youtube.ts
+Returns raw data JSON for valid handle
+4.6
+Wire /api/analyze to call Railway worker for YouTube handles
+app/api/analyze/route.ts
+End-to-end: analyze → YT worker → data returned
+4.7
+Handle private/unavailable YouTube channel → PRIVATE_PROFILE error
+lib/scrapers/youtube.ts
+Private channel returns correct error code
+
+Phase 5 — Scoring Engine
+Task ID
+Description
+Files Affected
+Done When
+5.1
+Build all 4 normalization functions (tiered, linear, ratio, inverted CoV)
+lib/scoring/normalize.ts
+All normalization functions return 0–100
+5.2
+Build Engagement Authenticity dimension (A1 ER, A2 CLR, A3 EVS, A4 CQS)
+lib/scoring/dimensions/engagementAuthenticity.ts
+Returns 0–300 score
+5.3
+Build Audience Quality dimension (B1 FFR, B2 EFCS, B3 GEC)
+lib/scoring/dimensions/audienceQuality.ts
+Returns 0–250; B1 skipped for YouTube
+5.4
+Build Growth Health dimension (C1 CPT, C2 FVP, C3 ESAS)
+lib/scoring/dimensions/growthHealth.ts
+Returns 0–250
+5.5
+Build Content Consistency dimension (D1 PFS, D2 PIV, D3 RS)
+lib/scoring/dimensions/contentConsistency.ts
+Returns 0–200; RS=0 for 60+ day inactive
+5.6
+Build scoring engine orchestrator: run 4 dimensions → weighted sum → 0–1000
+lib/scoring/engine.ts
+computeScore(profile) returns ScoreResult
+5.7
+Build confidence assignment (coverage calculation → Low/Medium/High label)
+lib/scoring/confidence.ts
+Correct label for 3 coverage scenarios
+5.8
+Build risk flag generator (9 flag conditions from methodology doc)
+lib/scoring/riskFlags.ts
+Correct flags for known test cases
+5.9
+Build insight sentence template generator (1–2 sentences per dimension)
+lib/scoring/insights.ts
+Plain-English output for all 4 dimensions
+5.10
+Wire scoring engine into /api/analyze: score → store in scores table
+app/api/analyze/route.ts, lib/db/queries.ts
+Score stored with formula_version="v1.0"
+
+Phase 6 — Dashboard UI
+Task ID
+Description
+Files Affected
+Done When
+6.1
+Build /api/report route: poll job status, return ScoreReport when complete
+app/api/report/route.ts
+Returns { status, report } correctly
+6.2
+Wire loading page to poll /api/report every 2s
+app/analysis/[handle]/page.tsx
+Auto-navigates to dashboard on completion
+6.3
+Wire dashboard page to real ScoreReport data
+app/dashboard/[reportId]/page.tsx
+Real score renders, no fixture data
+6.4
+Implement score reveal: arc fill + number count-up animation on mount
+components/ScoreArc.tsx
+Animation plays on every page load
+6.5
+Wire dimension expand/collapse to real sub-metric data
+components/ScoreBreakdown.tsx
+Expanded view shows real A1–A4 values
+6.6
+Render risk flags panel with real risk flag data
+components/RiskFlags.tsx
+Flags render with correct severity colors
+6.7
+Implement private profile state (lock icon, partial metadata, Invite CTA)
+app/score/[handle]/private/page.tsx
+Renders correctly for private accounts
+6.8
+Implement all 6 error states from UX doc matrix
+app/score/[handle]/error/page.tsx
+Each error type shows correct message + recovery
+
+Phase 7 — Instagram Scraping
+Task ID
+Description
+Files Affected
+Done When
+7.1
+Set up ScraperAPI (or BrightData) account + API key, configure on Railway
+scraper-worker/.env, scraper-worker/index.ts
+API key valid, test request succeeds
+7.2
+Build Instagram managed-service adapter: fetch profile + last 12 posts
+lib/scrapers/instagram.ts
+Returns RawProfileData for @natgeo
+7.3
+Build Instagram parser: service response → RawProfileData
+lib/parsers/instagram.ts
+All fields populated, post_type classified
+7.4
+Build Railway worker Instagram route: POST /scrape/instagram
+scraper-worker/scraper/instagram.ts
+Returns scraped JSON for valid IG handle
+7.5
+Handle private Instagram account → PRIVATE_PROFILE error
+lib/scrapers/instagram.ts
+Private account returns correct error code
+7.6
+Wire /api/analyze to call Railway worker for Instagram handles
+app/api/analyze/route.ts
+End-to-end: @natgeo → IG worker → score → dashboard
+7.7
+Handle Instagram-specific scoring: FFR computed, views N/A for most posts
+lib/scoring/dimensions/audienceQuality.ts
+Score computes without errors for IG data
+
+Phase 8 — Caching
+Task ID
+Description
+Files Affected
+Done When
+8.1
+Build cacheManager.ts: get(key), set(key, result, ttlHours), invalidate(key)
+lib/cache/cacheManager.ts
+All 3 methods work against Supabase
+8.2
+Wire cache check into /api/analyze (before scrape trigger)
+app/api/analyze/route.ts
+Cache hit returns immediately, no scrape
+8.3
+Wire cache write after successful scrape + score
+app/api/analyze/route.ts, lib/cache/cacheManager.ts
+cache_entries row created after scrape
+8.4
+Add "Cached result" badge to dashboard with scraped_at date
+components/ScoreCard.tsx
+Badge visible for cached results
+8.5
+Add Supabase Edge Function or scheduled trigger to purge expired cache rows
+supabase/functions/purge-cache/index.ts
+Function runs daily, removes expired rows
+
+Phase 9 — Invite + Verified Flow
+Task ID
+Description
+Files Affected
+Done When
+9.1
+Build /api/invite: generate UUID token, store in invites table, return invite URL
+app/api/invite/route.ts
+Invite URL generated, row in invites table
+9.2
+Build invite modal UI: email mode + copy link mode
+components/InviteModal.tsx
+Both modes render, copy works
+9.3
+Wire "Invite Creator" button on dashboard (Pro tier only)
+app/dashboard/[reportId]/page.tsx
+Button visible for Pro, hidden for Free
+9.4
+Build /verify/[token] page: validate token, show brand name + data permissions
+app/verify/page.tsx, app/api/verify/route.ts
+Valid token shows permissions panel
+9.5
+Implement OAuth stubs for YouTube + Instagram on /verify page
+app/verify/page.tsx
+OAuth redirects fire for both platforms
+9.6
+Build /api/verify/callback: exchange OAuth code, store token, trigger verified re-score
+app/api/verify/callback/route.ts
+Confidence upgrades to High after callback
+9.7
+Handle expired invite tokens (> 72h) on /verify page
+app/verify/page.tsx
+"Invite expired" message shown correctly
+
+Phase 10 — Polish + QA
+Task ID
+Description
+Files Affected
+Done When
+10.1
+Verify Supabase RLS: users can only read own searches + scores
+supabase/migrations/003_rls.sql
+Cross-user data access returns 403
+10.2
+Add Zod schemas to all remaining API routes
+lib/validation/schemas.ts, all api/*/route.ts
+Invalid bodies return 400
+10.3
+Test all 6 error states with real failure conditions
+All error state pages
+Each error renders + has recovery action
+10.4
+Test mobile layout: full flow at 375px viewport
+All pages
+No overflow, touch targets ≥ 44px
+10.5
+Set production env vars on Vercel + Railway
+Vercel dashboard, Railway dashboard
+All env vars set, no .env.local in prod
+10.6
+Configure custom domain → Vercel CNAME
+DNS provider
+app.creatorscore.io resolves
+10.7
+Final smoke test: end-to-end both platforms, private profile, invite flow
+All flows
+All 4 core flows pass
+
+
+5. Dependency Map
+Read as: "Task X.Y REQUIRES the following to be complete first." Build in the order shown. Never start a task until its dependencies are verified.
+
+Task
+Depends On
+Reason
+2.1–2.7 (Auth)
+0.1–0.8 (Setup)
+Auth requires Supabase client and users table
+3.1–3.6 (Search)
+2.1–2.7 (Auth)
+Search route requires auth middleware
+4.1–4.7 (YT Scraper)
+0.7–0.8 (Worker + Types), 3.1 (platformDetect)
+Scraper adapter implements type interfaces; worker scaffolded
+5.1–5.10 (Scoring)
+4.1–4.7 (YT Scraper)
+Engine built against real RawProfileData shape from YouTube
+6.1–6.8 (Dashboard)
+5.1–5.10 (Scoring)
+Dashboard requires real ScoreReport shape
+7.1–7.7 (IG Scraper)
+4.1 (ScraperAdapter types), 5.3 (AQ scoring handles IG)
+IG uses same interface; scoring must handle IG-specific metrics
+8.1–8.5 (Cache)
+6.1–6.8 (Dashboard), 7.1–7.7 (IG)
+Cache wraps both scrapers; dashboard must render cached results
+9.1–9.7 (Invite)
+5.1–5.10 (Scoring), 8.1–8.5 (Cache)
+Verified re-score uses scoring engine; verified results cached separately
+10.1–10.7 (QA)
+All phases 0–9
+QA validates complete integrated system
+5.2 (EA Dimension)
+5.1 (Normalize)
+EA uses tiered + linear normalization patterns
+5.6 (Engine)
+5.2, 5.3, 5.4, 5.5 (all dimensions)
+Engine orchestrates all 4 dimensions
+5.10 (Score → DB)
+5.6 (Engine), 4.6 (Analyze route)
+Score stored after engine runs on scrape result
+6.2 (Polling)
+6.1 (/api/report route)
+Loading page polls this route
+6.3–6.8 (Dashboard)
+6.1 (report route), 5.8 (risk flags), 5.9 (insights)
+Dashboard renders risk flags and insight sentences
+9.6 (Verified callback)
+9.4 (token validation), 9.5 (OAuth stubs)
+Callback fires after OAuth completes
+
+6. File / Module Mapping
+Complete map of all files to create. Grouped by directory. This is the definitive reference for the Gemini agent — create files in this exact structure.
+
+6.1 App Directory (Next.js App Router)
+File Path
+Purpose
+Phase
+app/page.tsx
+Landing page
+1.6
+app/layout.tsx
+Root layout with nav, providers
+1.6
+app/(auth)/login/page.tsx
+Sign in page
+1.7, 2.2
+app/(auth)/signup/page.tsx
+Sign up page
+1.7, 2.3
+app/search/page.tsx
+Handle input + recent searches
+1.8, 3.5
+app/analysis/[handle]/page.tsx
+Loading / pipeline progress screen
+1.5, 6.2
+app/dashboard/[reportId]/page.tsx
+Score report dashboard
+1.9, 6.3
+app/score/[handle]/private/page.tsx
+Private profile state
+1.10, 6.7
+app/score/[handle]/error/page.tsx
+Error + failure states
+1.10, 6.8
+app/invite/page.tsx
+Invite creator modal page
+1.10, 9.2
+app/verify/page.tsx
+Creator OAuth verification page
+1.10, 9.4
+app/pricing/page.tsx
+Pricing tiers page
+1.10
+app/api/analyze/route.ts
+POST: submit handle, cache check, scrape trigger
+3.4, 4.6, 5.10, 8.2
+app/api/report/route.ts
+GET: poll job status, return ScoreReport
+6.1
+app/api/cache/route.ts
+GET: check cache for handle+platform
+8.1
+app/api/invite/route.ts
+POST: generate invite token
+9.1
+app/api/verify/route.ts
+GET: validate invite token
+9.4
+app/api/verify/callback/route.ts
+POST: OAuth callback, verified re-score
+9.6
+middleware.ts
+Next.js root middleware: auth route protection
+2.6
+
+6.2 Components Directory
+File Path
+Purpose
+Phase
+components/ScoreArc.tsx
+Animated SVG arc, 0–1000
+1.1, 6.4
+components/ScoreCard.tsx
+Score + band + confidence + metadata
+1.2
+components/ScoreBreakdown.tsx
+4 dimension bars, expand/collapse
+1.3, 6.5
+components/HandleInput.tsx
+Handle input + platform toggle + validation
+1.4
+components/LoadingStates.tsx
+6-step pipeline animation
+1.5
+components/ConfidenceBadge.tsx
+High/Medium/Low badge
+1.2
+components/RiskFlags.tsx
+Risk flag cards with severity colors
+6.6
+components/InviteModal.tsx
+Invite creator modal, email + copy modes
+9.2
+components/PlatformBadge.tsx
+YouTube/Instagram platform pill badge
+1.2
+
+6.3 Lib Directory
+File Path
+Purpose
+Phase
+lib/scrapers/types.ts
+ScraperAdapter interface, ScraperResult, RawProfileData
+4.1
+lib/scrapers/index.ts
+Scraper factory + scrapeWithRetry wrapper
+4.4
+lib/scrapers/youtube.ts
+YouTube API adapter (implements ScraperAdapter)
+4.2
+lib/scrapers/instagram.ts
+Instagram managed-service adapter
+7.2
+lib/parsers/youtube.ts
+YouTube API response → RawProfileData
+4.3
+lib/parsers/instagram.ts
+Instagram service response → RawProfileData
+7.3
+lib/scoring/engine.ts
+Orchestrates 4 dimensions → 0–1000 CCS
+5.6
+lib/scoring/normalize.ts
+4 normalization functions (tiered, linear, ratio, inverted)
+5.1
+lib/scoring/confidence.ts
+Coverage calc → Low/Medium/High
+5.7
+lib/scoring/riskFlags.ts
+9 risk flag conditions
+5.8
+lib/scoring/insights.ts
+Insight sentence template generator
+5.9
+lib/scoring/dimensions/engagementAuthenticity.ts
+A1–A4 metrics
+5.2
+lib/scoring/dimensions/audienceQuality.ts
+B1–B3 metrics
+5.3
+lib/scoring/dimensions/growthHealth.ts
+C1–C3 metrics
+5.4
+lib/scoring/dimensions/contentConsistency.ts
+D1–D3 metrics
+5.5
+lib/cache/cacheManager.ts
+get/set/invalidate against cache_entries table
+8.1
+lib/db/supabase.ts
+Supabase client factory (server + browser)
+2.1
+lib/db/queries.ts
+Typed Supabase query helpers
+2.7
+lib/utils/platformDetect.ts
+Detect YT vs IG from handle/URL
+3.1
+lib/utils/handleNormalize.ts
+Normalize handle input to canonical form
+3.2
+lib/utils/rateLimiter.ts
+Per-user + per-IP rate limiting
+3.3
+lib/validation/schemas.ts
+Zod schemas for all API inputs
+3.6
+lib/auth/middleware.ts
+Validate Supabase session on API routes
+2.5
+
+6.4 Scraper Worker (Railway)
+File Path
+Purpose
+Phase
+scraper-worker/index.ts
+Express server, /health, /scrape routes
+0.7
+scraper-worker/scraper/youtube.ts
+YouTube scrape handler + Playwright fallback
+4.5
+scraper-worker/scraper/instagram.ts
+Instagram managed-service handler
+7.4
+scraper-worker/Dockerfile
+Playwright-compatible container
+0.7
+scraper-worker/package.json
+Express, Playwright, node dependencies
+0.7
+
+6.5 Supabase Directory
+File Path
+Purpose
+Phase
+supabase/migrations/001_core.sql
+users, searches, profiles, posts tables
+0.4
+supabase/migrations/002_scoring.sql
+scores, invites, cache_entries tables
+0.5
+supabase/migrations/003_rls.sql
+RLS policies for all 7 tables
+0.6
+supabase/functions/purge-cache/index.ts
+Edge Function: daily expired cache purge
+8.5
+supabase/seed.sql
+Test data: 2 brand users, 3 cached handles
+0.8
+
+
+7. AI Execution Strategy (Gemini)
+The following prompts are optimized for Gemini Flash / Gemini 2.5 Pro. Each prompt is self-contained: it includes all necessary context so Gemini can execute the task without referencing prior messages. Use one prompt per atomic task.
+
+7.1 Prompt Structure Template
+STANDARD PROMPT STRUCTURE FOR EACH TASK:
+1. CONTEXT BLOCK: Stack (Next.js 14, TypeScript, Tailwind, Supabase, pnpm). Current phase and task ID.
+2. EXISTING CODE: Paste the current state of any files the task modifies or depends on.
+3. TYPES BLOCK: Paste relevant TypeScript interfaces from types/ directory.
+4. TASK INSTRUCTION: Precise description of what to build. Reference acceptance criteria.
+5. OUTPUT FORMAT: "Output only the complete file contents. No explanation. No markdown fence."
+6. CONSTRAINTS: List any hard constraints (e.g., "Do not use useState for server components", "No Playwright on Vercel").
+
+7.2 Phase Prompt Examples
+
+Phase 0 — Project Setup Prompt
+Gemini Prompt: Task 0.4 — Database Migration
+CONTEXT: Building CreatorScore MVP. Stack: Next.js 14, TypeScript, Supabase (Postgres). Creating the first migration file.
+
+TASK: Write a SQL migration file that creates these 4 tables with the exact schema: users (id uuid PK managed by Supabase Auth, email text UNIQUE, role text 'brand'|'creator', created_at timestamptz DEFAULT now()), searches (id uuid PK, user_id uuid FK→users.id, handle text, platform text 'youtube'|'instagram', mode text 'public'|'verified', status text 'pending'|'complete'|'failed', created_at timestamptz, completed_at timestamptz nullable), profiles (id uuid PK, handle text UNIQUE, platform text, display_name text, follower_count int8, avg_views int8 nullable, avg_likes int8 nullable, avg_comments int8 nullable, post_frequency_days float4, account_age_days int4, verified_account boolean, is_verified_mode boolean, scraped_at timestamptz, raw_data jsonb), posts (id uuid PK, profile_id uuid FK→profiles.id, platform_post_id text, post_type text, views int8 nullable, likes int8 nullable, comments int8 nullable, published_at timestamptz, duration_seconds int4 nullable).
+
+OUTPUT: Complete SQL migration file only. No explanation.
+
+Phase 4 — YouTube Scraper Prompt
+Gemini Prompt: Task 4.2 — YouTube API Adapter
+CONTEXT: Building CreatorScore YouTube scraping pipeline. Stack: TypeScript, Node.js, YouTube Data API v3. File: lib/scrapers/youtube.ts.
+
+EXISTING INTERFACE (types/scraper.ts):
+interface ScraperAdapter { platform: 'youtube'|'instagram'; scrape(handle: string): Promise<ScraperResult>; }
+interface ScraperResult { success: boolean; data?: RawProfileData; error?: 'PRIVATE_PROFILE'|'INVALID_HANDLE'|'TIMEOUT'|'PARSE_FAIL'; partial?: boolean; }
+interface RawProfileData { platform: 'youtube'|'instagram'; handle: string; subscriberCount: number; totalPostCount: number; accountAgeDays: number; posts: RawPost[]; recentComments: string[]; isPrivate: boolean; isVerified: boolean; }
+
+TASK: Build the YouTube ScraperAdapter. Use YouTube Data API v3 (channel statistics endpoint + playlistItems for videos). Fetch: subscriber count, total video count, channel age, last 20 videos (views, likes, comments, published_at, title, duration). Detect private/unavailable channel and return PRIVATE_PROFILE error. API key from process.env.YOUTUBE_API_KEY.
+
+CONSTRAINTS: API-first only. No Playwright in this file. Handle quota errors gracefully (return TIMEOUT). TypeScript strict mode.
+
+OUTPUT: Complete lib/scrapers/youtube.ts file only.
+
+Phase 5 — Scoring Engine Prompt
+Gemini Prompt: Task 5.2 — Engagement Authenticity Dimension
+CONTEXT: Building CreatorScore scoring engine. File: lib/scoring/dimensions/engagementAuthenticity.ts. The normalize.ts file is already built and exports: tierNormalize(er, tier), linearNormalize(raw, floor, ceiling), ratioNormalize(ratio, cap), invertedNormalize(raw, cap).
+
+TASK: Build the Engagement Authenticity dimension function. Computes 4 metrics against RawProfileData and returns a score 0–300. Metrics: A1 Engagement Rate (ER = mean((likes+comments)/followers) benchmarked by tier: Nano>5%=100, Micro>3%=100, Mid>1.5%=100, Macro>0.8%=100), A2 Comment-to-Like Ratio (healthy 0.03–0.15, score 0 if <0.005 or >0.5), A3 Engagement Variance Score (1 - std/mean of ER array, clamped 0–1), A4 Comment Quality Score (1 - emoji_only/total_comments). Average all 4 → multiply by 300.
+
+CONSTRAINTS: Pure function, no DB calls, no side effects. Deterministic: same input always returns same output. Handle edge cases: 0 posts returns 0, not an exception. TypeScript strict.
+
+OUTPUT: Complete lib/scoring/dimensions/engagementAuthenticity.ts file only.
+
+Phase 6 — Dashboard Prompt
+Gemini Prompt: Task 6.3 — Wire Dashboard to Real Data
+CONTEXT: Building CreatorScore dashboard. Next.js 14 App Router. File: app/dashboard/[reportId]/page.tsx. The ScoreCard, ScoreBreakdown, ConfidenceBadge, RiskFlags components exist. /api/report returns ScoreReport: { id, handle, platform, overallScore, dimensions: {engagementAuthenticity, audienceQuality, growthHealth, contentConsistency}, confidence, formulaVersion, riskFlags, insights, cachedAt }.
+
+TASK: Build the dashboard Server Component that: (1) fetches the report by reportId from /api/report, (2) passes real data to all child components, (3) shows the private profile state if report.isPrivate=true, (4) handles not-found (redirect to /search), (5) shows "Cached result — [date]" badge if report.cachedAt exists.
+
+CONSTRAINTS: App Router Server Component. No "use client" at the page level. Handle loading and error states via Next.js conventions. No fixture/hardcoded data.
+
+OUTPUT: Complete app/dashboard/[reportId]/page.tsx file only.
+
+7.3 Multi-File Task Strategy
+Some tasks span multiple files. When prompting Gemini for multi-file tasks:
+	•	Prompt for the types/interfaces file FIRST, before any implementation
+	•	Request files one at a time — do not ask for all files in a phase in one prompt
+	•	Always paste the current type definitions into subsequent prompts to prevent type drift
+	•	After each file, run: pnpm type-check — if it fails, fix before continuing
+	•	Use a consistent file header comment format so Gemini knows which file it's editing:
+
+File Header Convention
+// FILE: lib/scoring/dimensions/engagementAuthenticity.ts
+// PURPOSE: Engagement Authenticity dimension scoring (A1–A4)
+// FORMULA_VERSION: v1.0
+// DEPENDS_ON: lib/scoring/normalize.ts, types/score.ts
+
+7.4 Context Passing Strategy
+Phase Transition
+What to Pass to Gemini for Next Phase
+0 → 1
+Paste tailwind.config.ts and the design token list from UX System doc Section 6
+1 → 2
+Paste types/db.ts (users table shape) and the Supabase project URL/keys
+2 → 3
+Paste lib/auth/middleware.ts and the Supabase client factory pattern
+3 → 4
+Paste types/scraper.ts (ScraperAdapter interface) and platformDetect utility
+4 → 5
+Paste a real RawProfileData sample from a successful YouTube scrape
+5 → 6
+Paste lib/scoring/engine.ts return shape (ScoreResult type) and scoring formula
+6 → 7
+Paste lib/scrapers/types.ts and a confirmed ScoreResult sample from YT pipeline
+7 → 8
+Paste both scraper outputs (YT + IG) showing actual data shapes
+8 → 9
+Paste lib/cache/cacheManager.ts and types/db.ts invites table shape
+9 → 10
+Paste current state of all API routes and the MVP Readiness Checklist
+
+
+8. Testing Milestones
+Lightweight validation gates. Run these at the end of each phase before advancing. Keep tests minimal — the goal is catching silent architectural drift, not full coverage.
+
+8.1 Phase-End Test Gates
+After Phase
+Test
+Command / Method
+Pass Condition
+Phase 0
+Schema valid
+Supabase Studio: verify 7 tables
+All tables present, no migration errors
+Phase 0
+TypeScript compiles
+pnpm type-check
+0 errors
+Phase 1
+All pages render
+pnpm dev → visit all 10 routes
+No console errors, no blank pages
+Phase 1
+Score arc animates
+Manual: visit dashboard with fixture
+Arc fills from 0→742 in ~1200ms
+Phase 2
+Auth works
+Register → sign in → access /search
+Session persists across refresh
+Phase 2
+Auth guard works
+Access /search while logged out
+Redirect to /login
+Phase 3
+Platform detection
+Unit test: 8 handle formats
+All 8 detect correctly
+Phase 3
+/api/analyze responds
+POST with valid YT handle
+Returns { source, jobId } or cached
+Phase 4
+YT scraper returns data
+Direct call to Railway worker /scrape/youtube
+@mkbhd returns subscriber_count ≥ 1M, 20 videos
+Phase 4
+Private channel detected
+Scrape a known private YT channel
+Returns { error: "PRIVATE_PROFILE" }
+Phase 5
+Score determinism
+Run engine twice with same input
+Identical scores both runs
+Phase 5
+Score range valid
+100 random inputs
+All outputs between 0–1000
+Phase 5
+Edge case: 0 posts
+Feed empty posts array to engine
+Returns 0, no exception
+Phase 6
+End-to-end YT flow
+Submit @mkbhd → wait → dashboard
+Full score dashboard renders with real data
+Phase 6
+Private profile state
+Submit known private account
+Lock icon + "Analysis Unavailable" shown
+Phase 7
+IG scraper returns data
+Scrape @natgeo via IG adapter
+follower_count + 12 posts returned
+Phase 7
+End-to-end IG flow
+Submit @natgeo → wait → dashboard
+Full score dashboard with IG data
+Phase 8
+Cache hit works
+Submit same handle twice
+Second call returns in <1.5s, source="cache"
+Phase 8
+Cache miss triggers scrape
+Submit handle with expired cache
+Fresh scrape fires, result stored
+Phase 9
+Invite link generated
+Click "Invite Creator" as Pro user
+Link created, row in invites table
+Phase 9
+Verified callback works
+Simulate OAuth callback with test token
+confidence upgrades to High
+Phase 10
+RLS enforced
+Query another user's scores via SQL
+Returns 0 rows (RLS blocks)
+Phase 10
+Mobile layout
+Chrome DevTools 375px viewport
+No overflow, all CTAs reachable
+
+9. Risk Checkpoints
+Hard stops in the build process. If a checkpoint fails, do not advance to the next phase. Investigate and fix before continuing. These prevent silent architectural drift.
+
+✅ CHECKPOINT CP-1 (After Phase 3)
+Can a user submit a YouTube handle and receive a job ID or cached score from /api/analyze? If NO — the search flow, platform detection, or auth middleware is broken. Fix before building any scraper.
+
+✅ CHECKPOINT CP-2 (After Phase 4)
+Can the Railway worker scrape @mkbhd and return a complete RawProfileData object with subscriber_count, 20 videos, and all per-video metrics? If NO — the YouTube pipeline cannot feed the scoring engine. Do not build Phase 5 until this returns real data.
+
+✅ CHECKPOINT CP-3 (After Phase 5)
+Does computeScore(realYouTubeData) return a score between 0–1000 with confidence=Medium, formula_version="v1.0", and 4 sub-dimension scores? Run it twice on the same input — are the results identical? If NO — the engine has non-determinism or a crash. Fix before building the dashboard.
+
+✅ CHECKPOINT CP-4 (After Phase 6)
+Can a brand complete the full public flow: sign in → enter @mkbhd → watch loading screen → see score dashboard with real score, 4 dimension bars, and 1+ risk flags? If NO — there is a data pipeline break between scraper, engine, API, and UI. Do not add Instagram until YouTube end-to-end works.
+
+✅ CHECKPOINT CP-5 (After Phase 7)
+Can a brand complete the same flow for an Instagram handle? Does the score compute without errors even though FFR and view counts may be missing? Specifically: does a known private Instagram account route to the private profile state (not an error page)? If NO — Instagram pipeline is broken.
+
+✅ CHECKPOINT CP-6 (After Phase 8)
+Does a second search for the same handle within 24h return source="cache" in under 1.5 seconds without triggering a new scrape? Check the cache_entries table — is the row present with the correct expires_at? If NO — cache is not being written or read correctly.
+
+✅ CHECKPOINT CP-7 (Before Production Deploy)
+Full MVP Readiness Checklist passed (Section 10). RLS verified. Rate limiting active. All error states tested. Both platforms working. No .env.local in production. Custom domain resolves. If any item FAILS — do not deploy.
+
+10. MVP Readiness Checklist
+Complete this checklist before soft launch. Every item must be checked. Do not launch with any item unchecked.
+
+Infrastructure
+#
+Item
+Status
+1
+Next.js app deployed to Vercel production environment
+☐
+2
+Railway scraper worker deployed and /health returns 200
+☐
+3
+Supabase project on production URL (not local dev)
+☐
+4
+All 7 production environment variables set on Vercel
+☐
+5
+All 2 production environment variables set on Railway (SCRAPER_SECRET, NODE_ENV=production)
+☐
+6
+Custom domain configured and resolves correctly
+☐
+7
+HTTPS enforced on all routes
+☐
+
+Database + Auth
+#
+Item
+Status
+8
+All 7 Supabase tables present and schema matches TAD spec
+☐
+9
+RLS enabled on all tables — tested: user A cannot read user B's data
+☐
+10
+Supabase Auth: email/password and Google OAuth both functional
+☐
+11
+Invite tokens: UUID v4, 72h expiry, stored securely in invites table
+☐
+12
+OAuth tokens for verified creators stored encrypted — never logged
+☐
+
+YouTube Pipeline
+#
+Item
+Status
+13
+YouTube Data API v3 key active and quota monitored (10K units/day free tier)
+☐
+14
+YouTube scraper returns all required fields for a known public channel
+☐
+15
+YouTube private/unavailable channel detection routes to private profile state (not error)
+☐
+16
+YouTube retry logic fires 3 times before TIMEOUT error
+☐
+
+Instagram Pipeline
+#
+Item
+Status
+17
+Managed scraping service (ScraperAPI/BrightData) configured with valid API key
+☐
+18
+Instagram scraper returns follower_count + last 12 posts for a known public account
+☐
+19
+Instagram private account detection routes to private profile state (not error)
+☐
+20
+Instagram scoring handles missing view counts and optional FFR without crashing
+☐
+
+Scoring Engine
+#
+Item
+Status
+21
+Score is deterministic: same input + same day + same formula_version = identical output
+☐
+22
+All 12 scoring metrics (A1–D3) compute without errors for minimal data input
+☐
+23
+Confidence labels: High (verified), Medium (≥65% coverage public), Low (<65% coverage)
+☐
+24
+Formula version "v1.0" stored on every score record
+☐
+25
+Risk flags trigger correctly for at least 5 known test cases
+☐
+26
+Private profile: system NEVER generates a score (verified with a real private account)
+☐
+
+Dashboard + UX
+#
+Item
+Status
+27
+Score reveal animation plays correctly on every dashboard load
+☐
+28
+All 4 dimension cards expand to show sub-metric scores
+☐
+29
+Methodology disclosure accordion opens and content is accurate
+☐
+30
+All 6 error types render with human-readable message and recovery action
+☐
+31
+Loading screen: 6 steps animate correctly for a real 15–45s scrape
+☐
+32
+Mobile (375px): complete search-to-dashboard flow works without overflow
+☐
+33
+Keyboard navigation: complete flow without mouse (WCAG 2.1 AA)
+☐
+
+Caching + Performance
+#
+Item
+Status
+34
+Cached result returns in < 1.5s P95 (tested with browser network throttle off)
+☐
+35
+Cache TTL: 24 hours from scrape time (verified in cache_entries.expires_at)
+☐
+36
+"Cached result — [date]" badge visible on dashboard for cached scores
+☐
+37
+cache_entries purge function scheduled and tested (removes expired rows)
+☐
+
+Invite + Verified Flow
+#
+Item
+Status
+38
+"Invite Creator" button visible only for Pro tier users
+☐
+39
+Invite link generates unique token, stores in invites table with correct expiry
+☐
+40
+/verify/[token] shows brand name and data permissions to creator
+☐
+41
+Expired invite token (>72h) shows "Invite expired" — not a 500 error
+☐
+42
+After OAuth: confidence upgrades to High, Verified badge appears on dashboard
+☐
+
+Security + Rate Limiting
+#
+Item
+Status
+43
+Rate limiting active: 10 searches/hr per authenticated user
+☐
+44
+Rate limiting active: 20 requests/hr per IP for unauthenticated endpoints
+☐
+45
+Railway scraper worker rejects calls without correct SCRAPER_SECRET header
+☐
+46
+Zod validation on all API request bodies — invalid inputs return 400
+☐
+47
+No .env.local or API keys committed to git repository
+☐
+48
+No raw scraper errors or stack traces surfaced to the user
+☐
+
+Legal + Compliance
+#
+Item
+Status
+49
+Privacy Policy published and linked in footer
+☐
+50
+Terms of Service published and linked in footer
+☐
+51
+Scraper respects robots.txt — no credential-based scraping
+☐
+52
+"Authenticity Risk" terminology used consistently (NOT "Fraud Risk") throughout UI
+☐
+53
+Score report includes disclaimer: "For evaluation purposes only. Not a guarantee of campaign performance."
+☐
+
+10.1 Final Gate
+🚀 LAUNCH GATE
+All 53 items above are checked. Both YouTube and Instagram end-to-end flows work on production. At least 3 beta brand users have completed the full flow and confirmed the score is useful. No P0 bugs open. THEN: soft launch to waitlist.
+
+
+CreatorScore — Build Implementation Plan v1.0 — Confidential — Internal Use Only
+© 2025 CreatorScore. Optimized for AI Agent Execution (Gemini Flash).
