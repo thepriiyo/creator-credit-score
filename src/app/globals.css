@@ -1,26 +1,104 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand Core Palette */
+  --background: #FAF8F4;
+  --foreground: #1C1C1E;
+  
+  /* Neutral System */
+  --bone-white: #F8F5F0;
+  --warm-ivory: #F3EEE7;
+  --deep-charcoal: #111111;
+  --soft-charcoal: #222222;
+  --muted-gray: #6B7280;
+  --light-gray: #E2DDD6;
+  
+  /* Brand Accents */
+  --accent-gold: #B8924A;
+  --accent-navy: #1A2744;
+  --accent-blue: #2B5CE6;
+  
+  /* Status Colors */
+  --status-success: #1A6B3C;
+  --status-warning: #92580A;
+  --status-danger: #8B1A1A;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  
+  --color-brand-gold: var(--accent-gold);
+  --color-brand-navy: var(--accent-navy);
+  --color-brand-blue: var(--accent-blue);
+  
+  --color-bone: var(--bone-white);
+  --color-ivory: var(--warm-ivory);
+  --color-charcoal: var(--deep-charcoal);
+  --color-charcoal-soft: var(--soft-charcoal);
+  
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-danger: var(--status-danger);
+  
+  --font-display: "Playfair Display", serif;
+  --font-sans: "Inter", sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+
+/* Print & Export PDF Engine */
+@media print {
+  nav, button, footer, .no-print {
+    display: none !important;
+  }
+  
+  body {
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 2rem !important;
+  }
+
+  .bg-bone, .bg-white {
+    background-color: white !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .rounded-\[2\.5rem\], .rounded-3xl, .rounded-2xl {
+    border-radius: 0 !important;
+    border: 1px solid #eee !important;
+  }
+
+  h1, h2, h3 {
+    color: black !important;
+    page-break-after: avoid;
+  }
+
+  .grid {
+    display: block !important;
+  }
+
+  .grid > * {
+    margin-bottom: 2rem !important;
+    page-break-inside: avoid;
+  }
 }
